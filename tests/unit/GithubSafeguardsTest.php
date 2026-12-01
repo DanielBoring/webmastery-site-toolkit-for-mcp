@@ -59,11 +59,17 @@ final class GithubSafeguardsTest extends TestCase {
 		}
 		$helper = file_get_contents($root . '/scripts/workflow-lint.php');
 		$workflow = file_get_contents($root . '/.github/workflows/01-static-qa.yml');
-		foreach (array('1.7.12', '0.11.0', '1.30.1') as $version) {
+		$before_extraction = strstr($workflow, 'tar -xzf', true);
+		self::assertIsString($before_extraction);
+		$downloads = str_replace('\\', '', $before_extraction);
+		foreach (array('actionlint' => '1.7.12', 'shellcheck' => '0.11.0', 'zizmor' => '1.30.1') as $tool => $version) {
 			self::assertStringContainsString($version, $helper);
-			self::assertStringContainsString('/v' . $version . '/', $workflow);
+			$release_path = preg_quote('/' . $tool . '/releases/download/v' . $version . '/', '~');
+			self::assertMatchesRegularExpression(
+				'~bash \S*compatibility-download\.sh\s+https://github\.com/[^/\s]+' . $release_path . '\S+\s+[a-f0-9]{64} sha256 ' . $tool . '\.tar\.gz~',
+				$downloads
+			);
 		}
-		self::assertSame(3, substr_count($workflow, 'sha256sum --check --strict'));
 		self::assertStringContainsString('zizmor --offline', $helper);
 	}
 

@@ -24,7 +24,7 @@ linters. It does not run WordPress; runtime behavior is 03-04.
 | --- | --- | --- |
 | `01 - Static QA / PHP 8.0` | 15 min | Installs Composer dependencies and runs `composer qa:static`. |
 | `01 - Static QA / PHP 8.4` | 15 min | Runs `composer lint:php` (syntax only). |
-| `01 - Static QA / workflow lint` | 10 min | Downloads actionlint 1.7.12, ShellCheck 0.11.0 and zizmor 1.30.1, verifies each SHA-256, then runs `php scripts/workflow-lint.php`. |
+| `01 - Static QA / workflow lint` | 10 min | Downloads actionlint 1.7.12, ShellCheck 0.11.0 and zizmor 1.30.1 with the shared verified downloader. On HTTP 618 it requests a fresh GitHub release redirect up to twice. Each archive must match its pinned SHA-256 before extraction and linting. |
 | `01 - Static QA` | 2 min | Summary: passes only if both PHP jobs and workflow lint succeeded. |
 
 `composer qa:static` runs, in order:
