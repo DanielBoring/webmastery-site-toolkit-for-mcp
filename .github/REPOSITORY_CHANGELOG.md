@@ -6,7 +6,7 @@ Plugin-facing release notes belong in `CHANGELOG.md`.
 
 ## Unreleased
 
-- Retry verified compatibility downloads after HTTP 618. The November 30 PHP 8.4 job for #209 stopped while downloading WP-CLI, before plugin tests ran.
+- Retry verified compatibility and workflow-linter downloads after HTTP 618 (#209). Retries of GitHub release assets request a fresh signed redirect before checksum verification.
 
 - Verify that Adapter 0.7.2 rejects invalid input during preparation on both the gateway and individual-tool routes before any registered callback runs.
 

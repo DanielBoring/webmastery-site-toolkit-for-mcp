@@ -10,7 +10,7 @@ helper="$root/scripts/compatibility-download.sh"
 # shellcheck disable=SC2016
 printf 'printf executed > "$COMPATIBILITY_FIXTURE/executed"\n' > "$COMPATIBILITY_FIXTURE/source"
 
-# Mock only transport: the production checksum commands and control flow remain real.
+# Stub transport and retry delays. The production checksum checks run on fixture data.
 curl() {
 	local destination="" url="" status=200 write_status=false
 	while [ "$#" -gt 0 ]; do
@@ -29,7 +29,8 @@ curl() {
 	if [ "$status" != 200 ]; then return 22; fi
 	cp "$COMPATIBILITY_FIXTURE/source" "$destination"
 }
-export -f curl
+sleep() { :; }
+export -f curl sleep
 
 for algorithm in sha256 sha512; do
 	digest="$("${algorithm}sum" "$COMPATIBILITY_FIXTURE/source" | awk '{print $1}')"
@@ -56,9 +57,8 @@ fi
 
 # The list of expected responses also defines how many requests the helper may make.
 check_responses() {
-	local expected_exit="$1" checksum="$2" actual_exit=0
-	local release_url=https://example.invalid/release
-	shift 2
+	local release_url="$1" expected_exit="$2" checksum="$3" actual_exit=0
+	shift 3
 	printf '%s\n' "$@" > "$COMPATIBILITY_FIXTURE/responses"
 	: > "$COMPATIBILITY_FIXTURE/requests"
 	bash "$helper" "$release_url" "$checksum" sha512 "$COMPATIBILITY_FIXTURE/download" || actual_exit=$?
@@ -66,11 +66,23 @@ check_responses() {
 		echo "HTTP sequence $* returned exit $actual_exit, expected $expected_exit." >&2
 		return 1
 	fi
-	diff -u <(for _ in "$@"; do echo "$release_url"; done) "$COMPATIBILITY_FIXTURE/requests"
+	test "$(wc -l < "$COMPATIBILITY_FIXTURE/requests")" -eq "$#"
 }
 
-check_responses 0 "$digest" 618 200
-check_responses 22 "$digest" 618 618 618
-check_responses 22 "$digest" 404
-check_responses 1 "$bad_digest" 618 200
+release=https://github.com/example/project/releases/download/v1/test.phar
+check_responses "$release" 0 "$digest" 618 618 200
+mapfile -t requests < "$COMPATIBILITY_FIXTURE/requests"
+test "${requests[0]}" = "$release"
+for retry in "${requests[@]:1}"; do
+	[[ "$retry" == "$release?qa_retry="?* ]]
+done
+test "${requests[1]}" != "${requests[2]}"
+
+for unchanged in https://example.invalid/release "$release?signed=abc" "$release#section"; do
+	check_responses "$unchanged" 0 "$digest" 618 200
+	diff -u <(printf '%s\n' "$unchanged" "$unchanged") "$COMPATIBILITY_FIXTURE/requests"
+done
+check_responses "$release" 22 "$digest" 618 618 618
+check_responses "$release" 22 "$digest" 404
+check_responses "$release" 1 "$bad_digest" 618 200
 echo "Compatibility verified-download tests passed."
