@@ -12,11 +12,21 @@ printf 'printf executed > "$COMPATIBILITY_FIXTURE/executed"\n' > "$COMPATIBILITY
 
 # Mock only transport: the production checksum commands and control flow remain real.
 curl() {
-	local destination=""
+	local destination="" url="" status=200 write_status=false
 	while [ "$#" -gt 0 ]; do
-		if [ "$1" = "-o" ]; then destination="$2"; shift; fi
+		case "$1" in
+			-o) destination="$2"; shift ;;
+			--write-out) [[ "$2" == '%{http_code}' ]] && write_status=true; shift ;;
+			https://*) url="$1" ;;
+		esac
 		shift
 	done
+	if [ -f "$COMPATIBILITY_FIXTURE/responses" ]; then
+		printf '%s\n' "$url" >> "$COMPATIBILITY_FIXTURE/requests"
+		status="$(sed -n "$(wc -l < "$COMPATIBILITY_FIXTURE/requests")p" "$COMPATIBILITY_FIXTURE/responses")"
+	fi
+	if [ "$write_status" = true ]; then printf '%s' "$status"; fi
+	if [ "$status" != 200 ]; then return 22; fi
 	cp "$COMPATIBILITY_FIXTURE/source" "$destination"
 }
 export -f curl
@@ -43,4 +53,24 @@ if bash "$helper" https://example.invalid/release 123 sha512 "$COMPATIBILITY_FIX
 	echo "Malformed expected digest unexpectedly accepted." >&2
 	exit 1
 fi
-echo "Compatibility verified-download tests passed (sha256/sha512 failures before execution)."
+
+# The list of expected responses also defines how many requests the helper may make.
+check_responses() {
+	local expected_exit="$1" checksum="$2" actual_exit=0
+	local release_url=https://example.invalid/release
+	shift 2
+	printf '%s\n' "$@" > "$COMPATIBILITY_FIXTURE/responses"
+	: > "$COMPATIBILITY_FIXTURE/requests"
+	bash "$helper" "$release_url" "$checksum" sha512 "$COMPATIBILITY_FIXTURE/download" || actual_exit=$?
+	if [ "$actual_exit" != "$expected_exit" ]; then
+		echo "HTTP sequence $* returned exit $actual_exit, expected $expected_exit." >&2
+		return 1
+	fi
+	diff -u <(for _ in "$@"; do echo "$release_url"; done) "$COMPATIBILITY_FIXTURE/requests"
+}
+
+check_responses 0 "$digest" 618 200
+check_responses 22 "$digest" 618 618 618
+check_responses 22 "$digest" 404
+check_responses 1 "$bad_digest" 618 200
+echo "Compatibility verified-download tests passed."
