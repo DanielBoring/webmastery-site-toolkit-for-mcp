@@ -112,6 +112,39 @@ final class ResponseTest extends TestCase {
 		$this->assertSame( 'Webmastery_MCP_Ability', Webmastery_MCP_Response::register_args( array(), 'webmastery-site-toolkit-for-mcp/test' )['ability_class'] );
 	}
 
+	public static function preparation_cases(): iterable {
+		foreach ( array( '0.7.1' => false, '0.7.2' => true, '0.7.3' => true, '0.7.4' => false ) as $version => $bridge ) {
+			yield "legacy core, Adapter $version" => array( $version, false, $bridge );
+			yield "native preparation, Adapter $version" => array( $version, true, $bridge );
+		}
+	}
+
+	/**
+	 * @dataProvider preparation_cases
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_adapter_preparation_preserves_core_results_for_native_callers( string $version, bool $native, bool $bridge ): void {
+		define( 'WSTM_TEST_ADAPTER_VERSION', $version );
+		require __DIR__ . '/fixtures/adapter-preparation.php';
+		class_alias( $native ? Wstm_Native_Preparation::class : Wstm_Legacy_Preparation::class, 'WP_Ability' );
+		require dirname( __DIR__, 2 ) . '/includes/class-ability.php';
+
+		$class = Webmastery_MCP_Response::register_args( array(), 'webmastery-site-toolkit-for-mcp/test' )['ability_class'];
+		self::assertSame( $bridge ? Webmastery_MCP_Adapter_Ability::class : Webmastery_MCP_Ability::class, $class );
+		$ability = new $class();
+		if ( ! $bridge && ! $native ) {
+			self::assertFalse( method_exists( $ability, 'prepare_input' ) );
+			return;
+		}
+
+		self::assertSame( $native ? 'default' : ' default ', $ability->prepare_input() );
+		$error = $ability->prepare_input( false );
+		self::assertInstanceOf( WP_Error::class, $error );
+		self::assertSame( $ability->rejection, $error );
+		self::assertSame( $native ? 2 : 0, $ability->preparations );
+	}
+
 	public function test_mcp_individual_error_and_success_are_distinguished_without_recursion(): void {
 		$tool = new class {
 			public function get_observability_context(): array {
