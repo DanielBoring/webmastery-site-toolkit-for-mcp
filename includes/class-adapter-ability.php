@@ -3,20 +3,29 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Supply the Adapter's optional preparation method only on cores that lack it.
+ * Preserve the public error envelope when the Adapter prepares input before checking permissions.
  */
 final class Webmastery_MCP_Adapter_Ability extends Webmastery_MCP_Ability {
 	/**
 	 * Prepare input and preserve the error contract for the calling boundary.
 	 *
 	 * @param mixed $input Ability input.
-	 * @return mixed Normalized input or the rejection for this caller.
+	 * @return mixed Prepared input or the rejection for this caller.
 	 */
 	public function prepare_input( $input = null ) {
-		$input = $this->normalize_input( $input );
-		$error = is_wp_error( $input ) ? $input : $this->validate_input( $input );
-		if ( ! is_wp_error( $error ) ) {
-			return $input;
+		if ( method_exists( parent::class, 'prepare_input' ) ) {
+			// WordPress 7.2 also sanitizes and revalidates changed input.
+			$prepared = parent::prepare_input( $input );
+			if ( ! is_wp_error( $prepared ) ) {
+				return $prepared;
+			}
+			$error = $prepared;
+		} else {
+			$input = $this->normalize_input( $input );
+			$error = is_wp_error( $input ) ? $input : $this->validate_input( $input );
+			if ( ! is_wp_error( $error ) ) {
+				return $input;
+			}
 		}
 
 		if ( ! self::is_mcp_tool_precheck() ) {
@@ -36,7 +45,7 @@ final class Webmastery_MCP_Adapter_Ability extends Webmastery_MCP_Ability {
 	 * Require the real tool handler and its check; ignore arguments and objects.
 	 */
 	private static function is_mcp_tool_precheck(): bool {
-		// Only frame names are used, on failures in the explicitly supported Adapter release.
+		// Only frame names are used, on failures in the explicitly supported Adapter releases.
 		$stack  = debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 11 ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace
 		$frames = [];
 		foreach ( array_slice( $stack, 2 ) as $frame ) {

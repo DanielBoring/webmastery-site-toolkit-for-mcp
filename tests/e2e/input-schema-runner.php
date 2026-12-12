@@ -82,7 +82,7 @@ wstm126_require( realpath( dirname( __DIR__, 2 ) ) === realpath( $plugin_root ),
 $summary['source_hashes'] = wstm126_source_hashes( $plugin_root );
 $summary['adapter_version'] = get_file_data( WP_PLUGIN_DIR . '/mcp-adapter/mcp-adapter.php', array( 'version' => 'Version' ) )['version'];
 $summary['core_prepares'] = method_exists( 'WP_Ability', 'prepare_input' );
-$adapter_prepares = '0.7.2' === $summary['adapter_version'] && ! $summary['core_prepares'];
+$adapter_prepares = wstm126_adapter_prepares( $summary['adapter_version'] );
 $progress( 'preflight', 'end', 0, array_intersect_key( $summary['source_hashes']['harness'], array(
 	'tests/e2e/input-schema-runner.php' => true, 'tests/e2e/input-schema-cleanup.php' => true,
 ) ) );

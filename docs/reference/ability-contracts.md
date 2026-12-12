@@ -94,10 +94,12 @@ core `WP_Error` object and its original data; normalize it with
 `Webmastery_MCP_Response::from_wp_error()` to obtain the safe details. If only
 a core keyword such as `format` or a combinator fails, details remain `{}`.
 Diagnostics do not alter schema acceptance, authorization, or defaults.
-On WordPress versions without native input preparation, Webmastery supplies
-the public error envelope for the standard MCP Adapter 0.7.2 tool routes.
-A native caller that validates the same input receives the original WordPress
-error object and its attached data.
+On the standard gateway and individual tool routes, Webmastery returns
+the public error envelope when MCP Adapter 0.7.2 or 0.7.3 rejects input
+before checking permissions. On WordPress 7.2, core prepares the input,
+including sanitization and revalidation of changed values. Earlier versions
+use the Toolkit's normalization and validation path. Native callers retain
+the original WordPress error object and its attached data.
 
 Use exact enum values (`"DESC"`, not `"desc"` or `"DESC!"`), JSON integers for
 IDs, and JSON booleans for flags. Optional fields retain existing defaults when

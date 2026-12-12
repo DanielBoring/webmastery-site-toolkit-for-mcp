@@ -28,6 +28,15 @@ function wstm126_expected_labels(): array {
 	return array_merge( $labels, array( 'valid subscriber denial', 'allowed hierarchical detach/omission 0', 'allowed hierarchical detach/omission 1' ) );
 }
 
+/** Adapter releases determine whether both tool routes prepare input before permissions, even on WordPress 7.2. */
+function wstm126_adapter_prepares( string $version ): bool {
+	return match ( $version ) {
+		'0.6.1', '0.7.0', '0.7.1' => false,
+		'0.7.2', '0.7.3' => true,
+		default => throw new RuntimeException( 'Unassessed Adapter version in schema proof.' ),
+	};
+}
+
 /** Require positive evidence from the expected rejection point on this runtime. */
 function wstm126_verify_rejection_stage( string $boundary, bool $adapter_prepares, array $evidence ): void {
 	$early = $adapter_prepares && in_array( $boundary, array( 'http', 'individual' ), true );
@@ -85,7 +94,7 @@ function wstm126_validate_invocation( array $report, string $owner, string $sour
 	$require( ! array_key_exists( 'fatal', $report ), 'Fatal schema invocation is incomplete.' );
 	$require( isset( $report['cases'] ) && is_array( $report['cases'] ) && array_keys( $report['cases'] ) === range( 0, 151 ), 'Incomplete schema case list.' );
 	$require( is_string( $report['adapter_version'] ?? null ) && is_bool( $report['core_prepares'] ?? null ), 'Missing Adapter/core preparation identity.' );
-	$adapter_prepares = '0.7.2' === $report['adapter_version'] && ! $report['core_prepares'];
+	$adapter_prepares = wstm126_adapter_prepares( $report['adapter_version'] );
 	$labels = wstm126_expected_labels();
 	$passed = 0;
 	foreach ( $report['cases'] as $index => $case ) {
