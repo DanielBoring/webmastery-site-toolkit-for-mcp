@@ -73,8 +73,10 @@ host_php() (
 )
 
 qa_wp() {
+	# WP-CLI 3 defaults plugin commands to admin context. A first-run
+	# admin redirect can exit successfully before the command executes.
 	compose exec -T -e WP_CLI_CACHE_DIR=/qa-artifacts/parent-cache/wp-cli \
-		wordpress php /var/www/html/.qa-bin/wp --url=http://localhost "$@"
+		wordpress php /var/www/html/.qa-bin/wp --url=http://localhost --context=cli "$@"
 }
 
 qa_prepare_project() {

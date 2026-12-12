@@ -251,10 +251,11 @@ refuse() {
     "$@" || status=$?
     test "$status" = 96
 }
-refuse compose exec -T wordpress php /var/www/html/.qa-bin/wp --url=http://localhost core version
-refuse compose exec -T -e WP_CLI_CACHE_DIR=/wrong wordpress php /var/www/html/.qa-bin/wp --url=http://localhost core version
-refuse compose exec -T -e WP_CLI_CACHE_DIR=/qa-artifacts/parent-cache/wp-cli wordpress php /var/www/html/.qa-bin/wp core version
-refuse compose exec -T -e WP_CLI_CACHE_DIR=/qa-artifacts/parent-cache/wp-cli wordpress php /var/www/html/.qa-bin/wp --url=https://example.invalid core version
+refuse compose exec -T wordpress php /var/www/html/.qa-bin/wp --url=http://localhost --context=cli core version
+refuse compose exec -T -e WP_CLI_CACHE_DIR=/wrong wordpress php /var/www/html/.qa-bin/wp --url=http://localhost --context=cli core version
+refuse compose exec -T -e WP_CLI_CACHE_DIR=/qa-artifacts/parent-cache/wp-cli wordpress php /var/www/html/.qa-bin/wp --context=cli core version
+refuse compose exec -T -e WP_CLI_CACHE_DIR=/qa-artifacts/parent-cache/wp-cli wordpress php /var/www/html/.qa-bin/wp --url=https://example.invalid --context=cli core version
+refuse compose exec -T -e WP_CLI_CACHE_DIR=/qa-artifacts/parent-cache/wp-cli wordpress php /var/www/html/.qa-bin/wp --url=http://localhost core version
 refuse compose exec -T wordpress wp --allow-root core version
 """
         result = subprocess.run(

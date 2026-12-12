@@ -177,7 +177,7 @@ final class GithubSafeguardsTest extends TestCase {
 			'Unexpected Compose project or internal file selection.',
 			'Release runtime did not select fresh, separate package roots.',
 			'Candidate execution did not use fixed UID/GID 33.',
-			'WP-CLI did not use the fixed private cache, phar and local URL.',
+			'WP_CLI_CACHE_DIR=/qa-artifacts/parent-cache/wp-cli wordpress php /var/www/html/.qa-bin/wp --url=http://localhost --context=cli',
 		) as $control) {
 			self::assertStringContainsString($control, $boundary);
 		}

@@ -6,6 +6,14 @@ Plugin-facing release notes belong in `CHANGELOG.md`.
 
 ## Unreleased
 
+- Exercise MCP Adapter 0.7.3 in compatibility QA and check early input
+  rejection on both tool routes with and without WordPress 7.2 preparation.
+
+- Keep QA plugin commands in CLI context under WP-CLI 3 so the SEOPress
+  setup redirect cannot interrupt activation (#209). Verify the Toolkit's
+  active status before testing and include the outcome in each compatibility
+  report without publishing raw logs.
+
 - Retry verified compatibility and workflow-linter downloads after HTTP 618 (#209). Retries of GitHub release assets request a fresh signed redirect before checksum verification.
 
 - Verify that Adapter 0.7.2 rejects invalid input during preparation on both the gateway and individual-tool routes before any registered callback runs.

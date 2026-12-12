@@ -73,6 +73,13 @@ dispatches cloud work to replace local QA. `publishing` checks only the
 pristine package with Plugin Check, while `release` retains both scopes.
 `setup` is an internal publishing prerequisite and is never product acceptance.
 
+QA runs WP-CLI commands with `--context=cli` to avoid first-run admin
+redirects. Before product tests, a second PHP process must report the
+Toolkit as `active`. Check `activation-status.txt` in the run's artifact
+directory for `active:0`. See the [compatibility report guide](../../docs/07-compatibility-qa.md#reading-failures)
+for failure codes. Run `bash tests/compatibility-dependency-policy-test.sh`
+to exercise a silent exit, inactive status and failed commands offline.
+
 `bash scripts/qa-floor.sh` builds a genuine PHP 8.0.30 / WordPress 6.9 image
 using PHP packages with verified security backports. Both the CLI and Apache
 packages must meet the patched package revision for their PHP branch. The
@@ -565,9 +572,10 @@ check in the owned Docker test environment. Its version 2 report records the
 Adapter version, the core preparation capability, and observations from each
 request. Use the matching checkout to verify a report from an earlier run.
 
-To verify the Adapter 0.7.2 workaround locally, run `scripts/qa-run.sh all`
-with `MCP_ADAPTER_ZIP` and `MCP_ADAPTER_SHA256` set to the 0.7.2 release
-asset and its verified digest. In both the gateway (`http`) and individual
+To verify Adapter 0.7.2 or 0.7.3 locally, run `scripts/qa-run.sh all`
+with `MCP_ADAPTER_ZIP` and `MCP_ADAPTER_SHA256` set to the selected release
+asset and its verified digest. Repeat with `WORDPRESS_IMAGE=wordpress:7.2-php8.2-apache`
+in a fresh checkout to exercise native input preparation. In both the gateway (`http`) and individual
 schema reports, each of the 149 invalid inputs must have one
 `preparation_rejections` event, zero callbacks or mutations, and identical
 before/after snapshots. The three valid-input controls must have zero

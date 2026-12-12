@@ -43,12 +43,12 @@ compose() {
 cd "$WORK"
 mkdir e2e-artifacts
 check_package 2.1.0
-grep -Fx 'exec -T -e WP_CLI_CACHE_DIR=/qa-artifacts/parent-cache/wp-cli wordpress php /var/www/html/.qa-bin/wp --url=http://localhost plugin install plugin-check --version=2.1.0 --activate --force' "$TRACE"
+grep -Fx 'exec -T -e WP_CLI_CACHE_DIR=/qa-artifacts/parent-cache/wp-cli wordpress php /var/www/html/.qa-bin/wp --url=http://localhost --context=cli plugin install plugin-check --version=2.1.0 --activate --force' "$TRACE"
 grep -Fx 'exec -T wordpress cp -R /qa-package-pristine/. /var/www/html/wp-content/plugins/webmastery-site-toolkit-for-mcp-package-2-1-0' "$TRACE"
 test -s e2e-artifacts/plugin-check-2.1.0.json
 : > "$TRACE"
 check_package latest
-grep -Fx 'exec -T -e WP_CLI_CACHE_DIR=/qa-artifacts/parent-cache/wp-cli wordpress php /var/www/html/.qa-bin/wp --url=http://localhost plugin install plugin-check --activate --force' "$TRACE"
+grep -Fx 'exec -T -e WP_CLI_CACHE_DIR=/qa-artifacts/parent-cache/wp-cli wordpress php /var/www/html/.qa-bin/wp --url=http://localhost --context=cli plugin install plugin-check --activate --force' "$TRACE"
 grep -Fx 'exec -T wordpress mkdir /var/www/html/wp-content/plugins/webmastery-site-toolkit-for-mcp-package-latest' "$TRACE"
 grep -Fx 'exec -T wordpress cp -R /qa-package-pristine/. /var/www/html/wp-content/plugins/webmastery-site-toolkit-for-mcp-package-latest' "$TRACE"
 if grep -E -- 'rm -rf|--allow-root|^cp ' "$TRACE"; then

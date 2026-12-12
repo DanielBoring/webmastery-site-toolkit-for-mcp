@@ -23,6 +23,12 @@ versions make upstream drift visible.
 
 ## What the workflow does
 
+Each lane uses `qa_wp` for setup and version reporting. It selects CLI
+context explicitly and checks the Toolkit's status in a new process before
+running product tests. The lane JSON and job summary include `activation`
+even if the later plugin inventory is empty or invalid. A successful run
+requires both `active:0` and an active Toolkit in that inventory.
+
 | Job | Timeout | Does |
 | --- | --- | --- |
 | `07 - Compatibility QA / discover versions` | 10 min | Requires the run to be on current `main`, then `scripts/discover-compatibility.sh` queries the WordPress version API and the latest stable MCP Adapter release, verifies digests, rejects version regressions, builds the lane matrix and uploads `compatibility-proposal` (30 days). Also runs the download and dependency-policy rejection tests. |
@@ -106,6 +112,29 @@ image="$(bash scripts/qa-build-legacy-image.sh 8.1)" &&
 
 ## Reading failures
 
+The [December 7 run](https://github.com/DanielBoring/webmastery-site-toolkit-for-mcp/actions/runs/47939911264)
+stopped with the Toolkit inactive in all eight lanes.
+[WP-CLI 3 changed the default context to auto](https://make.wordpress.org/cli/2026/12/01/wp-cli-v3-0-0-release-notes/).
+Plugin commands can now run admin hooks. In a fresh installation,
+SEOPress redirected to its setup wizard and exited successfully before
+the next command could activate the Toolkit. Even `plugin is-active`
+could exit zero without checking the plugin.
+
+Look at `activation` in the lane JSON before investigating the test suites.
+
+| Value | Meaning |
+| --- | --- |
+| `active:0` | A separate `plugin get --field=status` returned exactly `active`. |
+| `activate_failed:N` | The activation command exited with status N. |
+| `inactive:1` | Activation exited zero but the Toolkit remained inactive. |
+| `check_failed:N` | The status query failed, or its response was missing or unexpected (1). |
+| `unavailable` | No valid activation record was available. Check earlier setup steps. |
+
+Keep raw output and debug logs private. For a local reproduction, apply
+the run's `lane-versions.json` as `.github/compatibility-versions.json` in
+a disposable checkout and use the matrix settings above. Each comparison
+needs a fresh installation because the redirect consumes a one-time flag.
+
 Triage each failure as a supported-version regression, upstream drift, or
 workflow and infrastructure maintenance before changing pins or merge policy.
 Supported-version failures can block a release; transient infrastructure or
@@ -165,6 +194,15 @@ is promoted. To reproduce, use the same commands with
 `MCP_ADAPTER_ZIP=https://github.com/WordPress/mcp-adapter/releases/download/v0.7.2/mcp-adapter.zip`
 and
 `MCP_ADAPTER_SHA256=baab734f26bd347a87947d141bb0728a8594ab7f17af03d2ae2e95e31d828b5b`.
+
+The [0.7.3 release](https://github.com/WordPress/mcp-adapter/releases/tag/v0.7.3)
+retains the Adapter's permission precheck. WordPress 7.2 adds
+[native input preparation](https://developer.wordpress.org/reference/classes/wp_ability/prepare_input/).
+The gateway and individual tool tests require the same early rejection on
+0.7.2 and 0.7.3 whether core or the Toolkit prepares input. A native caller
+must still receive the original error. For 0.7.3, use
+`MCP_ADAPTER_ZIP=https://github.com/WordPress/mcp-adapter/releases/download/v0.7.3/mcp-adapter.zip`
+and `MCP_ADAPTER_SHA256=425fe58a58a4ab938d8135556c8baf272f11cd2622b49b3ddfed43cdebff942d`.
 
 Use a separate checkout/project with `bash scripts/qa-run.sh package` for original
 ZIP evidence. A failed run retains its owned stack and private captures when

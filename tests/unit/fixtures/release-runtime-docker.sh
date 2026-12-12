@@ -31,8 +31,8 @@ docker() {
 		}
 	fi
 	if [[ "$command" == *" wordpress wp "* || "$command" == *" wordpress php /var/www/html/.qa-bin/wp "* ]]; then
-		[[ "$command" == *" exec --user 33:33 -T -e WP_CLI_CACHE_DIR=/qa-artifacts/parent-cache/wp-cli wordpress php /var/www/html/.qa-bin/wp --url=http://localhost "* ]] || {
-			echo "WP-CLI did not use the fixed private cache, phar and local URL." >&2; return 96;
+		[[ "$command" == *" exec --user 33:33 -T -e WP_CLI_CACHE_DIR=/qa-artifacts/parent-cache/wp-cli wordpress php /var/www/html/.qa-bin/wp --url=http://localhost --context=cli "* ]] || {
+			echo "WP-CLI did not use the fixed private cache, phar, local URL and CLI context." >&2; return 96;
 		}
 	fi
 	for argument in "$@"; do
@@ -141,6 +141,7 @@ docker() {
 				directory) mkdir "$E2E_PACKAGE_ROOT/vendor" ;;
 				placeholder) printf 'changed' > "$E2E_PACKAGE_ROOT/scripts/compatibility-baselines.php" ;;
 			esac ;;
+		*"plugin get webmastery-site-toolkit-for-mcp --field=status") printf 'active\n' ;;
 		*"plugin get plugin-check"*) printf '{"name":"plugin-check","version":"2.1.0","status":"active"}\n' ;;
 		*"plugin check "*)
 			if [[ "${CHECKER_FAILURE:-0}" == 1 ]]; then

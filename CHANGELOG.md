@@ -6,6 +6,12 @@ Repository, CI, contributor, and GitHub platform changes are tracked separately 
 
 ## Unreleased
 
+### Fixed
+
+- Preserve structured, redacted input errors on MCP Adapter 0.7.3 and on
+  WordPress 7.2 with Adapter 0.7.2 or 0.7.3. Native WordPress callers keep
+  core sanitization and the original validation error.
+
 ## 3.2.1
 
 ### Fixed
