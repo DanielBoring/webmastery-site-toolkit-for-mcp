@@ -251,6 +251,37 @@ configure_application_passwords() {
 	wp config set WP_ENVIRONMENT_TYPE local --type=constant
 }
 
+activate_toolkit() {
+	local observed result=active status=0 file="$E2E_ARTIFACTS_DIR/activation-status.txt"
+	# A bootstrap redirect can exit zero before either WP-CLI command runs
+	# (#209). Require an explicit status from a fresh WordPress process.
+	# Record only the operation and exit status, never plugin-controlled output.
+	if wp plugin activate "$PLUGIN_SLUG" >/dev/null 2>&1; then
+		if observed="$(wp plugin get "$PLUGIN_SLUG" --field=status 2>/dev/null)"; then
+			case "$observed" in
+				active) ;;
+				inactive) result=inactive; status=1 ;;
+				*) result=check_failed; status=1 ;;
+			esac
+		else
+			status=$?
+			result=check_failed
+		fi
+	else
+		status=$?
+		result=activate_failed
+	fi
+	if [[ "$status" != 0 ]]; then
+		printf 'WP-CLI activation verification failed for %s (%s:%d). Stopping before product QA.\n' "$PLUGIN_SLUG" "$result" "$status" >&2
+	fi
+	if [[ ! -d "$E2E_ARTIFACTS_DIR" || -L "$E2E_ARTIFACTS_DIR" || -e "$file" || -L "$file" ]] ||
+		! (umask 077; set -o noclobber; printf '%s:%d\n' "$result" "$status" > "$file"); then
+		echo 'Unable to record fresh activation evidence.' >&2
+		return 1
+	fi
+	return "$status"
+}
+
 install_plugins() {
 	local yoast_version_args=()
 	local seopress_version_args=()
@@ -275,7 +306,7 @@ install_plugins() {
 	wp plugin install "$SEOPRESS_PLUGIN_SLUG" "${seopress_version_args[@]}" --activate --force
 
 	echo "Activating ${PLUGIN_SLUG}..."
-	wp plugin activate "$PLUGIN_SLUG"
+	activate_toolkit || return $?
 	wp plugin list --fields=name,status,version --format=table
 }
 

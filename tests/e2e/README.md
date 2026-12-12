@@ -73,6 +73,13 @@ dispatches cloud work to replace local QA. `publishing` checks only the
 pristine package with Plugin Check, while `release` retains both scopes.
 `setup` is an internal publishing prerequisite and is never product acceptance.
 
+QA runs WP-CLI commands with `--context=cli` to avoid first-run admin
+redirects. Before product tests, a second PHP process must report the
+Toolkit as `active`. Check `activation-status.txt` in the run's artifact
+directory for `active:0`. See the [compatibility report guide](../../docs/07-compatibility-qa.md#reading-failures)
+for failure codes. Run `bash tests/compatibility-dependency-policy-test.sh`
+to exercise a silent exit, inactive status and failed commands offline.
+
 `bash scripts/qa-floor.sh` builds a genuine PHP 8.0.30 / WordPress 6.9 image
 using PHP packages with verified security backports. Both the CLI and Apache
 packages must meet the patched package revision for their PHP branch. The

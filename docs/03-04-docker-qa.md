@@ -34,6 +34,10 @@ reported separately. Neither tests the built ZIP; that is 05.
 
 ## What the workflow does
 
+Both jobs use explicit WP-CLI `cli` context and require the Toolkit's
+status to be `active` before starting tests. The version report uses the
+same context so first-run admin redirects cannot interrupt plugin queries.
+
 | Job | Timeout | Does |
 | --- | --- | --- |
 | `03-04 - Docker QA / detect changes` | 5 min | Runs `scripts/qa-changes.sh` with `QA_SCOPE=runtime`. |

@@ -49,7 +49,31 @@ compose() {
 			;;
 	esac
 }
-wp() { printf '%s\n' "$*"; }
+wp() {
+	case "$*" in
+		"plugin activate $PLUGIN_SLUG") echo 'private-activation-output'; return "$activate_code" ;;
+		"plugin get $PLUGIN_SLUG --field=status")
+			echo 'private-activation-output' >&2
+			printf '%s\n' "$observed_status"
+			return "$check_code" ;;
+		*) printf '%s\n' "$*" ;;
+	esac
+}
+
+# #209: never start product tests with a silently inactive plugin, or publish
+# raw WP-CLI diagnostics when activation or its independent check fails.
+check_install() (
+	local activate_code="${1:-0}" check_code="${2:-0}" observed_status="${3-active}" expected="${4:-active:0}" actual=0 log
+	E2E_ARTIFACTS_DIR="$(mktemp -d)" || exit 1
+	trap 'rm -f -- "$E2E_ARTIFACTS_DIR/activation-status.txt"; rmdir -- "$E2E_ARTIFACTS_DIR"' EXIT
+	log="$(install_plugins 2>&1)" || actual=$?
+	[[ "$actual" == "${expected#*:}" && "$log" != *private-activation-output* ]] || exit 1
+	[[ "$(< "$E2E_ARTIFACTS_DIR/activation-status.txt")" == "$expected" ]] || exit 1
+	if [[ "$actual" != 0 ]]; then
+		[[ "$log" == *"$expected"* && "$log" != *"plugin list"* ]] || exit 1
+	fi
+	printf '%s\n' "$log"
+)
 MCP_ADAPTER_ZIP=https://example.invalid/adapter.zip
 MCP_ADAPTER_SHA256=unused-by-mocked-transport
 
@@ -65,7 +89,7 @@ baseline() {
 DEPENDENCY_POLICY=wp69-seo
 load_dependencies
 [[ "$YOAST_VERSION" == "$(baseline wp69_yoast)" && "$SEOPRESS_VERSION" == "$(baseline wp69_seopress)" ]]
-output="$(install_plugins)"
+output="$(check_install)"
 grep -Fx "plugin install wordpress-seo --version=$(baseline wp69_yoast) --activate --force" <<< "$output"
 grep -Fx "plugin install wp-seopress --version=$(baseline wp69_seopress) --activate --force" <<< "$output"
 
@@ -74,18 +98,27 @@ load_dependencies
 [[ "$YOAST_VERSION" == 99.1 && "$SEOPRESS_VERSION" == 99.2 ]]
 YOAST_VERSION=28.5
 SEOPRESS_VERSION=10.2
-output="$(install_plugins)"
+output="$(check_install)"
 grep -Fx 'plugin install wordpress-seo --version=28.5 --activate --force' <<< "$output"
 grep -Fx 'plugin install wp-seopress --version=10.2 --activate --force' <<< "$output"
 
 DEPENDENCY_POLICY=latest-seo
 load_dependencies
 [[ "$YOAST_VERSION" == latest && "$SEOPRESS_VERSION" == latest ]]
-output="$(install_plugins)"
+output="$(check_install)"
 grep -Fx 'plugin install wordpress-seo --activate --force' <<< "$output"
 grep -Fx 'plugin install wp-seopress --activate --force' <<< "$output"
 if grep -q -- '--version=' <<< "$output"; then
 	echo 'Floating SEO must omit --version rather than request a release literally named latest.' >&2
+	exit 1
+fi
+check_install 0 0 inactive inactive:1 >/dev/null
+check_install 0 0 '' check_failed:1 >/dev/null
+check_install 0 0 private-activation-output check_failed:1 >/dev/null
+check_install 0 255 active check_failed:255 >/dev/null
+check_install 17 0 active activate_failed:17 >/dev/null
+if ( E2E_ARTIFACTS_DIR=/dev/null; activate_code=0; check_code=0; observed_status=active; install_plugins ) >/dev/null 2>&1; then
+	echo 'Setup must fail if it cannot record activation status.' >&2
 	exit 1
 fi
 if ( DEPENDENCY_POLICY=unknown; load_dependencies ) >/dev/null 2>&1; then

@@ -113,16 +113,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          source scripts/qa-compose.sh
           wordpress_image="$(bash scripts/qa-compose.sh config | awk '$1 == "image:" && $2 ~ /^wordpress:/ { print $2; exit }')"
           mysql_image="$(bash scripts/qa-compose.sh config | awk '$1 == "image:" && $2 ~ /^mysql:/ { print $2; exit }')"
-          wordpress_version="$(bash scripts/qa-compose.sh exec -T wordpress php /var/www/html/.qa-bin/wp core version 2>/dev/null || echo unknown)"
+          wordpress_version="$(qa_wp core version 2>/dev/null || echo unknown)"
           php_version="$(bash scripts/qa-compose.sh exec -T wordpress php -r 'echo PHP_VERSION;' 2>/dev/null || echo unknown)"
           mysql_version="$(bash scripts/qa-compose.sh exec -T mysql mysql --version 2>/dev/null || echo unknown)"
           mcp_adapter_release="$(jq -r '"v" + .mcp_adapter' .github/compatibility-versions.json)"
-          mcp_adapter_version="$(bash scripts/qa-compose.sh exec -T wordpress php /var/www/html/.qa-bin/wp plugin get mcp-adapter --field=version 2>/dev/null || echo unknown)"
-          yoast_version="$(bash scripts/qa-compose.sh exec -T wordpress php /var/www/html/.qa-bin/wp plugin get wordpress-seo --field=version 2>/dev/null || echo unknown)"
-          seopress_version="$(bash scripts/qa-compose.sh exec -T wordpress php /var/www/html/.qa-bin/wp plugin get wp-seopress --field=version 2>/dev/null || echo unknown)"
-          plugin_version="$(bash scripts/qa-compose.sh exec -T wordpress php /var/www/html/.qa-bin/wp plugin get webmastery-site-toolkit-for-mcp --field=version 2>/dev/null || echo unknown)"
+          mcp_adapter_version="$(qa_wp plugin get mcp-adapter --field=version 2>/dev/null || echo unknown)"
+          yoast_version="$(qa_wp plugin get wordpress-seo --field=version 2>/dev/null || echo unknown)"
+          seopress_version="$(qa_wp plugin get wp-seopress --field=version 2>/dev/null || echo unknown)"
+          plugin_version="$(qa_wp plugin get webmastery-site-toolkit-for-mcp --field=version 2>/dev/null || echo unknown)"
           summary_file="e2e-artifacts/e2e-summary.json"
           registered_abilities="$(jq -r '.registered_abilities // "unknown"' "$summary_file" 2>/dev/null || echo unknown)"
           covered_abilities="$(jq -r '.covered_abilities // "unknown"' "$summary_file" 2>/dev/null || echo unknown)"

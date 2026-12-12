@@ -145,17 +145,31 @@ jobs:
           QA_RESULT: ${{ steps.qa.outcome }}
         run: |
           mkdir -p compatibility-artifacts
-          runtime="$(bash scripts/qa-compose.sh exec -T wordpress php /var/www/html/.qa-bin/wp plugin list --fields=name,version,status --format=json 2>/dev/null || echo '[]')"
-          wp_version="$(bash scripts/qa-compose.sh exec -T wordpress php /var/www/html/.qa-bin/wp core version 2>/dev/null || echo unavailable)"
+          source scripts/qa-compose.sh
+          # Only publish a recognized outcome. Raw CLI output and logs stay private.
+          activation=unavailable
+          status_file="$E2E_ARTIFACTS_DIR/activation-status.txt"
+          if [[ -f "$status_file" && ! -L "$status_file" ]] && IFS= read -r -n 32 status < "$status_file"; then
+            if [[ "$status" =~ ^(active:0|inactive:1|(activate_failed|check_failed):[1-9][0-9]{0,2})$ ]] &&
+              (( ${status#*:} <= 255 )) && cmp -s "$status_file" <(printf '%s\n' "$status"); then
+              activation="$status"
+            fi
+          fi
+          # A failed or empty inventory must not prevent recording the activation result.
+          if ! runtime="$(qa_wp plugin list --fields=name,version,status --format=json 2>/dev/null)" ||
+            ! jq -es 'length == 1 and (.[0] | type == "array")' <<< "$runtime" >/dev/null 2>&1; then
+            runtime='[]'
+          fi
+          wp_version="$(qa_wp core version 2>/dev/null || echo unavailable)"
           php_version="$(bash scripts/qa-compose.sh exec -T wordpress php -r 'echo PHP_VERSION;' 2>/dev/null || echo unavailable)"
-          cli_version="$(bash scripts/qa-compose.sh exec -T wordpress php /var/www/html/.qa-bin/wp cli version 2>/dev/null || echo unavailable)"
+          cli_version="$(qa_wp cli version 2>/dev/null || echo unavailable)"
           mysql_version="$(bash scripts/qa-compose.sh exec -T mysql mysql --version 2>/dev/null || echo unavailable)"
           jq -n --arg lane "$LANE" --arg source "$SOURCE_SHA" --arg image "$IMAGE_RESULT" --arg qa "$QA_RESULT" \
             --arg wp "$wp_version" --arg php "$php_version" --arg mysql "$mysql_version" \
             --arg cli "$cli_version" \
             --arg policy "$DEPENDENCY_POLICY" --arg adapter_digest "$MCP_ADAPTER_SHA256" \
-            --argjson plugins "$runtime" \
-            '{lane:$lane,source:$source,image_result:$image,qa_result:$qa,wordpress:$wp,php:$php,mysql:$mysql,wp_cli:$cli,dependency_policy:$policy,adapter_sha256:$adapter_digest,plugins:$plugins}' \
+            --arg activation "$activation" --argjson plugins "$runtime" \
+            '{lane:$lane,source:$source,image_result:$image,qa_result:$qa,activation:$activation,wordpress:$wp,php:$php,mysql:$mysql,wp_cli:$cli,dependency_policy:$policy,adapter_sha256:$adapter_digest,plugins:$plugins}' \
             > "compatibility-artifacts/$LANE.json"
           {
             echo "## $LANE"
@@ -166,6 +180,15 @@ jobs:
             cat "compatibility-artifacts/$LANE.json"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          # Preserve failure diagnostics, but never promote a lane missing setup evidence.
+          if [[ "$QA_RESULT" == success ]]; then
+            jq -e '.activation == "active:0" and any(.plugins[];
+              .name == "webmastery-site-toolkit-for-mcp" and .status == "active")' \
+              "compatibility-artifacts/$LANE.json" >/dev/null || {
+              echo "::error::Missing verified Toolkit activation or active plugin inventory."
+              exit 1
+            }
+          fi
       - name: Collect failure logs
         if: failure()
         run: |
