@@ -4,66 +4,38 @@ defined( 'ABSPATH' ) || exit;
 
 class Webmastery_MCP_Content_Hygiene {
 
-	/**
-	 * Register the content hygiene abilities.
-	 *
-	 * @return void
-	 */
-	public static function register() {
-		wp_register_ability( 'webmastery-site-toolkit-for-mcp/list-orphaned-media', [
-			'label'               => 'List Orphaned Media',
-			'description'         => 'List unattached media without known featured-image or literal URL/GUID references in a bounded candidate window. Follow next_page even for empty items; no exact totals.',
-			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => \Webmastery_MCP_Tool::optional_input( self::pagination_schema() ),
-			'execute_callback'    => [ self::class, 'execute_list_orphaned_media' ],
-			'permission_callback' => self::permission( 'upload_files' ),
-			'meta'                => \Webmastery_MCP_Tool::READ,
-		] );
+	public static function register(): void {
+		$paging = \Webmastery_MCP_Tool::pagination();
 
-		$properties              = self::pagination_schema();
-		$properties['post_type'] = [ 'type' => 'string', 'enum' => [ 'post', 'page' ], 'default' => 'post' ];
+		wp_register_ability( 'webmastery-site-toolkit-for-mcp/list-orphaned-media', \Webmastery_MCP_Tool::def(
+			'List Orphaned Media',
+			'List unattached media without known featured-image or literal URL/GUID references in a bounded candidate window. Follow next_page even for empty items; no exact totals.',
+			[ self::class, 'execute_list_orphaned_media' ],
+			self::permission( 'upload_files' ),
+			\Webmastery_MCP_Tool::READ,
+			\Webmastery_MCP_Tool::optional_input( $paging )
+		) );
 
-		wp_register_ability( 'webmastery-site-toolkit-for-mcp/list-posts-no-featured-image', [
-			'label'               => 'List Posts Without Featured Image',
-			'description'         => 'List published posts or pages that do not have a featured image assigned.',
-			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => \Webmastery_MCP_Tool::optional_input( $properties ),
-			'execute_callback'    => [ self::class, 'execute_list_posts_no_featured_image' ],
-			'permission_callback' => [ self::class, 'posts_no_featured_image_permission' ],
-			'meta'                => \Webmastery_MCP_Tool::READ,
-		] );
+		wp_register_ability( 'webmastery-site-toolkit-for-mcp/list-posts-no-featured-image', \Webmastery_MCP_Tool::def(
+			'List Posts Without Featured Image',
+			'List published posts or pages that do not have a featured image assigned.',
+			[ self::class, 'execute_list_posts_no_featured_image' ],
+			[ self::class, 'posts_no_featured_image_permission' ],
+			\Webmastery_MCP_Tool::READ,
+			\Webmastery_MCP_Tool::optional_input( $paging + [ 'post_type' => [ 'type' => 'string', 'enum' => [ 'post', 'page' ], 'default' => 'post' ] ] )
+		) );
 
-		wp_register_ability( 'webmastery-site-toolkit-for-mcp/list-stuck-scheduled', [
-			'label'               => 'List Stuck Scheduled Posts',
-			'description'         => 'List scheduled posts whose scheduled publish time is already in the past.',
-			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => \Webmastery_MCP_Tool::optional_input( self::pagination_schema() ),
-			'execute_callback'    => [ self::class, 'execute_list_stuck_scheduled' ],
-			'permission_callback' => self::permission( 'edit_posts' ),
-			'meta'                => \Webmastery_MCP_Tool::READ,
-		] );
+		wp_register_ability( 'webmastery-site-toolkit-for-mcp/list-stuck-scheduled', \Webmastery_MCP_Tool::def(
+			'List Stuck Scheduled Posts',
+			'List scheduled posts whose scheduled publish time is already in the past.',
+			[ self::class, 'execute_list_stuck_scheduled' ],
+			self::permission( 'edit_posts' ),
+			\Webmastery_MCP_Tool::READ,
+			\Webmastery_MCP_Tool::optional_input( $paging )
+		) );
 	}
 
-	/**
-	 * Shared pagination properties for the hygiene list schemas.
-	 *
-	 * @param int $default_per_page Default page size.
-	 * @return array<string, array<string, mixed>>
-	 */
-	private static function pagination_schema( $default_per_page = 20 ) {
-		return [
-			'per_page' => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => $default_per_page ],
-			'page'     => [ 'type' => 'integer', 'minimum' => 1, 'default' => 1 ],
-		];
-	}
-
-	/**
-	 * Permission callback requiring a capability.
-	 *
-	 * @param string $cap WordPress capability.
-	 * @return Closure
-	 */
-	private static function permission( $cap ) {
+	private static function permission( string $cap ): \Closure {
 		return Webmastery_MCP_Permissions::cap( $cap );
 	}
 
@@ -74,15 +46,10 @@ class Webmastery_MCP_Content_Hygiene {
 	 * @return true|WP_Error
 	 */
 	public static function posts_no_featured_image_permission( $input = [] ) {
-		$post_type = sanitize_key( $input['post_type'] ?? 'post' );
-		if ( 'page' === $post_type && ! current_user_can( 'edit_pages' ) ) {
+		if ( 'page' === sanitize_key( $input['post_type'] ?? 'post' ) && ! current_user_can( 'edit_pages' ) ) {
 			return Webmastery_MCP_Response::local_error( 'forbidden', 'Requires edit_pages capability.' );
 		}
-		if ( ! current_user_can( 'edit_posts' ) ) {
-			return Webmastery_MCP_Response::local_error( 'forbidden', 'Requires edit_posts capability.' );
-		}
-
-		return true;
+		return Webmastery_MCP_Permissions::check( 'edit_posts' );
 	}
 
 	/**
@@ -92,19 +59,13 @@ class Webmastery_MCP_Content_Hygiene {
 	 * @return array{success: true, data: array<string, mixed>}|WP_Error
 	 */
 	public static function execute_list_orphaned_media( $input = [] ) {
-		$args = [
-			'post_type'      => 'attachment',
-			'post_status'    => 'inherit',
-			'post_parent'    => 0,
-			'orderby'        => [
-				'date' => 'DESC',
-				'ID'   => 'DESC',
-			],
-			'order'          => 'DESC',
-		];
-
-		$args = Webmastery_MCP_Post_Access::restrict_author( $args, 'edit_others_posts' );
-
+		$args   = Webmastery_MCP_Post_Access::restrict_author( [
+			'post_type'   => 'attachment',
+			'post_status' => 'inherit',
+			'post_parent' => 0,
+			'orderby'     => [ 'date' => 'DESC', 'ID' => 'DESC' ],
+			'order'       => 'DESC',
+		], 'edit_others_posts' );
 		$window = Webmastery_MCP_List_Query::window( $args, Webmastery_MCP_Input::page( $input ), Webmastery_MCP_Input::per_page( $input ) );
 		if ( is_wp_error( $window ) ) {
 			return $window;
@@ -126,7 +87,6 @@ class Webmastery_MCP_Content_Hygiene {
 				$items[] = self::normalize_orphaned_media( $attachment );
 			}
 		}
-
 		return Webmastery_MCP_Response::ok( Webmastery_MCP_List_Query::result( $window, $items ) );
 	}
 
@@ -136,10 +96,9 @@ class Webmastery_MCP_Content_Hygiene {
 	 * @param WP_Post|int $attachment Attachment post or ID.
 	 * @return array<string, mixed>
 	 */
-	private static function normalize_orphaned_media( $attachment ) {
+	private static function normalize_orphaned_media( $attachment ): array {
 		$attachment = get_post( $attachment );
 		$file       = get_attached_file( $attachment->ID );
-
 		return Webmastery_MCP_Untrusted::mark( [
 			'id'        => (int) $attachment->ID,
 			'title'     => $attachment->post_title,
@@ -167,10 +126,10 @@ class Webmastery_MCP_Content_Hygiene {
 	/**
 	 * Check a bounded set of attachments for featured-image and content references.
 	 *
-	 * @param list<WP_Post|int> $attachments Attachment posts or IDs (at most 100).
-	 * @return array<int, bool>|WP_Error Referenced flag keyed by attachment ID.
+	 * @param array<int, WP_Post|int> $attachments Attachment posts or IDs (at most 100).
+	 * @return array<int, bool>|WP_Error
 	 */
-	public static function attachments_referenced( array $attachments ) {
+	public static function attachments_referenced( array $attachments ): array|\WP_Error {
 		global $wpdb;
 
 		if ( [] === $attachments ) {
@@ -211,18 +170,14 @@ class Webmastery_MCP_Content_Hygiene {
 			if ( $hits[ $id ] ) {
 				continue;
 			}
-			$references = array_filter( array_unique( [ wp_get_attachment_url( $id ), $attachment->guid ] ) );
-			foreach ( $references as $reference ) {
+			foreach ( array_filter( array_unique( [ wp_get_attachment_url( $id ), $attachment->guid ] ) ) as $reference ) {
 				$patterns[] = [ 'id' => $id, 'like' => '%' . $wpdb->esc_like( $reference ) . '%' ];
 			}
 		}
 		foreach ( array_chunk( $patterns, 50 ) as $chunk ) {
-			$columns = [];
-			foreach ( array_keys( $chunk ) as $index ) {
-				$columns[] = "COALESCE(MAX(post_content LIKE %s), 0) AS ref_{$index}";
-			}
-			$sql = 'SELECT ' . implode( ', ', $columns ) . " FROM {$wpdb->posts}";
-			$row = $wpdb->get_row( $wpdb->prepare( $sql, array_column( $chunk, 'like' ) ), 'ARRAY_A' );
+			$columns = array_map( static fn( $i ) => "COALESCE(MAX(post_content LIKE %s), 0) AS ref_{$i}", array_keys( $chunk ) );
+			$sql     = 'SELECT ' . implode( ', ', $columns ) . " FROM {$wpdb->posts}";
+			$row     = $wpdb->get_row( $wpdb->prepare( $sql, array_column( $chunk, 'like' ) ), 'ARRAY_A' );
 			if ( null === $row || '' !== $wpdb->last_error ) {
 				return self::database_error( 'attachment content references' );
 			}
@@ -239,20 +194,8 @@ class Webmastery_MCP_Content_Hygiene {
 		return $hits;
 	}
 
-	/**
-	 * Build the error for a failed content hygiene query.
-	 *
-	 * @param string $context Description of what was being read.
-	 * @return WP_Error
-	 */
-	private static function database_error( $context ) {
-		return Webmastery_MCP_Response::local_error(
-			'content_hygiene_query_failed',
-			sprintf(
-				'Content hygiene query failed while reading %s.',
-				$context
-			)
-		);
+	private static function database_error( string $context ): \WP_Error {
+		return Webmastery_MCP_Response::local_error( 'content_hygiene_query_failed', sprintf( 'Content hygiene query failed while reading %s.', $context ) );
 	}
 
 	/**
@@ -266,37 +209,21 @@ class Webmastery_MCP_Content_Hygiene {
 		if ( ! in_array( $post_type, [ 'post', 'page' ], true ) ) {
 			return Webmastery_MCP_Response::legacy_error( 'invalid_content_type', 'post_type must be post or page.' );
 		}
-
 		$permission = self::posts_no_featured_image_permission( [ 'post_type' => $post_type ] );
 		if ( is_wp_error( $permission ) ) {
 			return $permission;
 		}
 
 		// phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Explicit content hygiene audit for missing featured image meta.
-		$args = [
+		$args  = Webmastery_MCP_Post_Access::restrict_author( [
 			'post_type'      => $post_type,
 			'post_status'    => 'publish',
 			'posts_per_page' => Webmastery_MCP_Input::per_page( $input ),
 			'paged'          => Webmastery_MCP_Input::page( $input ),
-			'orderby'        => [
-				'date' => 'DESC',
-				'ID'   => 'DESC',
-			],
+			'orderby'        => [ 'date' => 'DESC', 'ID' => 'DESC' ],
 			'order'          => 'DESC',
-			'meta_query'     => [
-				[
-					'key'     => '_thumbnail_id',
-					'compare' => 'NOT EXISTS',
-				],
-			],
-		];
-
-		if ( 'page' === $post_type ) {
-			$args = Webmastery_MCP_Post_Access::restrict_author( $args, 'edit_others_pages' );
-		} elseif ( 'post' === $post_type ) {
-			$args = Webmastery_MCP_Post_Access::restrict_author( $args, 'edit_others_posts' );
-		}
-
+			'meta_query'     => [ [ 'key' => '_thumbnail_id', 'compare' => 'NOT EXISTS' ] ],
+		], 'page' === $post_type ? 'edit_others_pages' : 'edit_others_posts' );
 		$query = new WP_Query( $args );
 		// phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 
@@ -313,9 +240,8 @@ class Webmastery_MCP_Content_Hygiene {
 	 * @param WP_Post|int $post Post or ID.
 	 * @return array<string, mixed>
 	 */
-	private static function normalize_post_summary( $post ) {
+	private static function normalize_post_summary( $post ): array {
 		$post = get_post( $post );
-
 		return Webmastery_MCP_Untrusted::mark( [
 			'id'             => (int) $post->ID,
 			'title'          => $post->post_title,
@@ -331,27 +257,17 @@ class Webmastery_MCP_Content_Hygiene {
 	 * @param array<string, mixed> $input Ability input.
 	 * @return array{success: true, data: array{items: list<array<string, mixed>>, total: int, total_pages: int}}
 	 */
-	public static function execute_list_stuck_scheduled( $input = [] ) {
-		$args = [
+	public static function execute_list_stuck_scheduled( $input = [] ): array {
+		$args  = Webmastery_MCP_Post_Access::restrict_author( [
 			'post_type'      => 'post',
 			'post_status'    => 'future',
 			'posts_per_page' => Webmastery_MCP_Input::per_page( $input ),
 			'paged'          => Webmastery_MCP_Input::page( $input ),
 			'orderby'        => 'date',
 			'order'          => 'ASC',
-			'date_query'     => [
-				[
-					'column'    => 'post_date_gmt',
-					'before'    => current_time( 'mysql', true ),
-					'inclusive' => false,
-				],
-			],
-		];
-
-		$args = Webmastery_MCP_Post_Access::restrict_author( $args, 'edit_others_posts' );
-
+			'date_query'     => [ [ 'column' => 'post_date_gmt', 'before' => current_time( 'mysql', true ), 'inclusive' => false ] ],
+		], 'edit_others_posts' );
 		$query = new WP_Query( $args );
-
 		return Webmastery_MCP_Response::ok( [
 			'items'       => array_values( array_map( [ self::class, 'normalize_stuck_scheduled_post' ], $query->posts ) ),
 			'total'       => (int) $query->found_posts,
@@ -365,9 +281,8 @@ class Webmastery_MCP_Content_Hygiene {
 	 * @param WP_Post|int $post Post or ID.
 	 * @return array<string, mixed>
 	 */
-	private static function normalize_stuck_scheduled_post( $post ) {
+	private static function normalize_stuck_scheduled_post( $post ): array {
 		$post = get_post( $post );
-
 		return Webmastery_MCP_Untrusted::mark( [
 			'id'                 => (int) $post->ID,
 			'title'              => $post->post_title,

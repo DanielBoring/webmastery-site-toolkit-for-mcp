@@ -19,6 +19,26 @@ final class Webmastery_MCP_Response {
 		'upstream_failed'     => [ 'upstream_failed', 'external_error', 'content_hygiene_query_failed', 'database_health_query_failed', 'create_failed', 'delete_failed', 'download_failed', 'featured_image_failed', 'meta_write_failed', 'metadata_update_failed', 'restore_revision_failed', 'restore_failed', 'site_kit_invalid_response', 'site_kit_request_failed', 'status_update_failed', 'trash_failed', 'update_failed', 'upload_failed', 'ability_invalid_output', 'ability_callback_exception', 'ability_invalid_execute_callback', 'ability_invalid_permission_callback', 'ability_missing_input_schema' ],
 	];
 
+	private const HTTP_STATUSES = [
+		'forbidden'           => 403,
+		'not_found'           => 404,
+		'invalid_input'       => 400,
+		'precondition_failed' => 412,
+		'conflict'            => 409,
+		'unsupported'         => 422,
+		'upstream_failed'     => 502,
+	];
+
+	private const CORE_MESSAGES = [
+		'ability_invalid_input'               => 'Ability input does not match its schema.',
+		'ability_invalid_permissions'         => 'You do not have permission to execute this ability.',
+		'ability_invalid_output'              => 'The ability could not complete the operation.',
+		'ability_callback_exception'          => 'The ability could not complete the operation.',
+		'ability_invalid_execute_callback'    => 'The ability could not complete the operation.',
+		'ability_invalid_permission_callback' => 'The ability could not complete the operation.',
+		'ability_missing_input_schema'        => 'The ability could not complete the operation.',
+	];
+
 	/**
 	 * Build a failure envelope for a public error code.
 	 *
@@ -35,12 +55,7 @@ final class Webmastery_MCP_Response {
 		}
 		return [
 			'success' => false,
-			'error'   => [
-				'code'    => $code,
-				'reason'  => $reason ?? $code,
-				'message' => $message,
-				'details' => (object) $details,
-			],
+			'error'   => [ 'code' => $code, 'reason' => $reason ?? $code, 'message' => $message, 'details' => (object) $details ],
 		];
 	}
 
@@ -91,20 +106,10 @@ final class Webmastery_MCP_Response {
 		}
 		if ( ! $error instanceof Webmastery_MCP_Local_Error ) {
 			// A familiar provider code is not provenance. Never publish its message or data.
-			$core_messages = [
-				'ability_invalid_input'               => 'Ability input does not match its schema.',
-				'ability_invalid_permissions'         => 'You do not have permission to execute this ability.',
-				'ability_invalid_output'              => 'The ability could not complete the operation.',
-				'ability_callback_exception'          => 'The ability could not complete the operation.',
-				'ability_invalid_execute_callback'    => 'The ability could not complete the operation.',
-				'ability_invalid_permission_callback' => 'The ability could not complete the operation.',
-				'ability_missing_input_schema'        => 'The ability could not complete the operation.',
-			];
-			return isset( $core_messages[ $reason ] )
-				? self::legacy_error( $reason, $core_messages[ $reason ] )
+			return isset( self::CORE_MESSAGES[ $reason ] )
+				? self::legacy_error( $reason, self::CORE_MESSAGES[ $reason ] )
 				: self::error( 'upstream_failed', 'An external operation failed.', [], 'external_error' );
 		}
-		$message = $error->get_error_message();
 		$details = [];
 		if ( is_array( $data ) ) {
 			foreach ( [ 'context', 'detected_version', 'minimum_version', 'max_bytes' ] as $key ) {
@@ -113,7 +118,7 @@ final class Webmastery_MCP_Response {
 				}
 			}
 		}
-		return self::legacy_error( $reason, $message, $details );
+		return self::legacy_error( $reason, $error->get_error_message(), $details );
 	}
 
 	/**
@@ -124,7 +129,7 @@ final class Webmastery_MCP_Response {
 	 * @param array<string, mixed> $data    Error data.
 	 * @return WP_Error
 	 */
-	public static function local_error( string $reason, string $message, array $data = [] ): WP_Error {
+	public static function local_error( string $reason, string $message, array $data = [] ): \WP_Error {
 		return new Webmastery_MCP_Local_Error( $reason, $message, $data );
 	}
 
@@ -156,11 +161,12 @@ final class Webmastery_MCP_Response {
 			&& is_object( $result['error']['details'] ?? null );
 	}
 
-	public static function permission_error( WP_Error $error ): WP_Error {
+	public static function permission_error( WP_Error $error ): \WP_Error {
 		$envelope = self::from_wp_error( $error );
 		$data     = $error->get_error_data();
 		$status   = is_array( $data ) && isset( $data['status'] ) && is_int( $data['status'] )
-			? $data['status'] : self::http_status( $envelope['error']['code'] );
+			? $data['status']
+			: self::HTTP_STATUSES[ $envelope['error']['code'] ];
 		return self::carrier( $envelope, $status );
 	}
 
@@ -173,24 +179,19 @@ final class Webmastery_MCP_Response {
 	 * @param int                  $status  HTTP status.
 	 * @return WP_Error
 	 */
-	public static function legacy_wp_error( string $reason, string $message, array $details = [], int $status = 400 ): WP_Error {
+	public static function legacy_wp_error( string $reason, string $message, array $details = [], int $status = 400 ): \WP_Error {
 		return self::carrier( self::legacy_error( $reason, $message, $details ), $status );
-	}
-
-	private static function http_status( string $code ): int {
-		$statuses = [ 'forbidden' => 403, 'not_found' => 404, 'invalid_input' => 400, 'precondition_failed' => 412, 'conflict' => 409, 'unsupported' => 422, 'upstream_failed' => 502 ];
-		return $statuses[ $code ];
 	}
 
 	/**
 	 * Carry a failure envelope in a WordPress error, encoded as its message.
 	 *
 	 * @param array{success: false, error: array{code: string, reason: string, message: string, details: object}} $envelope Failure envelope.
-	 * @param int                                                                                                 $status HTTP status.
+	 * @param int                                                                                                 $status   HTTP status.
 	 * @return WP_Error
 	 * @throws RuntimeException When the envelope cannot be encoded.
 	 */
-	private static function carrier( array $envelope, int $status ): WP_Error {
+	private static function carrier( array $envelope, int $status ): \WP_Error {
 		// Adapter 0.6.1 discards WP_Error data, including before its result filter.
 		$message = wp_json_encode( $envelope, JSON_INVALID_UTF8_SUBSTITUTE );
 		if ( false === $message ) {
@@ -200,13 +201,13 @@ final class Webmastery_MCP_Response {
 	}
 
 	public static function owns( string $name ): bool {
-		return 0 === strpos( $name, 'webmastery-site-toolkit-for-mcp/' );
+		return str_starts_with( $name, 'webmastery-site-toolkit-for-mcp/' );
 	}
 
 	/**
 	 * Back owned abilities with the plugin's ability class.
 	 *
-	 * @param array<string, mixed> $args Ability registration arguments (wp_register_ability_args filter).
+	 * @param array<string, mixed> $args Ability registration arguments.
 	 * @param string               $name Ability name.
 	 * @return array<string, mixed>
 	 */
@@ -232,9 +233,8 @@ final class Webmastery_MCP_Response {
 	 * @return mixed
 	 */
 	public static function mcp_result( $result, $args, $tool_name, $tool ) {
-		$context = $tool->get_observability_context();
-		$name    = $context['ability_name'] ?? '';
-		$owned   = self::owns( $name );
+		$name  = $tool->get_observability_context()['ability_name'] ?? '';
+		$owned = self::owns( $name );
 		if ( 'mcp-adapter/execute-ability' === $name && is_array( $args ) && is_string( $args['ability_name'] ?? null )
 			&& self::owns( $args['ability_name'] ) && wp_get_ability( $args['ability_name'] ) instanceof Webmastery_MCP_Ability ) {
 			$owned = true;
@@ -248,6 +248,6 @@ final class Webmastery_MCP_Response {
 		if ( is_wp_error( $result ) ) {
 			return self::permission_error( $result );
 		}
-		return self::is_error( $result ) ? self::carrier( $result, self::http_status( $result['error']['code'] ) ) : $result;
+		return self::is_error( $result ) ? self::carrier( $result, self::HTTP_STATUSES[ $result['error']['code'] ] ) : $result;
 	}
 }

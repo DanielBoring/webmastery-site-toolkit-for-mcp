@@ -4,29 +4,90 @@ defined( 'ABSPATH' ) || exit;
 
 class Webmastery_MCP_Users {
 
-	/**
-	 * Register the user abilities.
-	 *
-	 * @return void
-	 */
-	public static function register() {
-		self::register_list();
-		self::register_get();
-		self::register_user_access_audit();
+	private const ADMIN_WARNING_THRESHOLD = 3;
+
+	public static function register(): void {
+		wp_register_ability( 'webmastery-site-toolkit-for-mcp/list-users', \Webmastery_MCP_Tool::def(
+			'List Users',
+			'List WordPress users with optional role, search, and pagination filters.',
+			static function ( $input ) {
+				[ 'per_page' => $per_page, 'page' => $page ] = Webmastery_MCP_Input::pagination( $input, 20, 100, null );
+				$args                                        = [
+					'number'      => $per_page,
+					'offset'      => ( $page - 1 ) * $per_page,
+					'count_total' => true,
+					'orderby'     => $input['orderby'] ?? 'ID',
+					'order'       => strtoupper( $input['order'] ?? 'DESC' ),
+				];
+				if ( ! empty( $input['role'] ) ) {
+					$args['role'] = sanitize_key( $input['role'] );
+				}
+				if ( ! empty( $input['search'] ) ) {
+					$search = trim( sanitize_text_field( $input['search'] ), '*' );
+					if ( '' !== $search ) {
+						$args['search'] = '*' . $search . '*';
+					}
+				}
+				$query = new WP_User_Query( $args );
+				$total = (int) $query->get_total();
+				return Webmastery_MCP_Response::ok( [
+					'items'       => array_values( array_filter( array_map( [ self::class, 'normalize' ], $query->get_results() ) ) ),
+					'total'       => $total,
+					'total_pages' => $per_page > 0 ? (int) ceil( $total / $per_page ) : 1,
+				] );
+			},
+			[ self::class, 'permission' ],
+			\Webmastery_MCP_Tool::READ,
+			\Webmastery_MCP_Tool::optional_input( [
+				'role'    => [ 'type' => 'string', 'description' => 'Filter by role slug (for example: administrator, editor, author)' ],
+				'search'  => [ 'type' => 'string', 'description' => 'Searches login, email, URL, and display name' ],
+			] + \Webmastery_MCP_Tool::pagination() + [
+				'orderby' => [ 'type' => 'string', 'enum' => [ 'ID', 'login', 'nicename', 'email', 'url', 'registered', 'display_name' ], 'default' => 'ID' ],
+				'order'   => [ 'type' => 'string', 'enum' => [ 'ASC', 'DESC' ], 'default' => 'DESC' ],
+			] )
+		) );
+
+		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-user', \Webmastery_MCP_Tool::def(
+			'Get User',
+			'Get a single WordPress user by ID.',
+			static function ( $input ) {
+				$user = get_user_by( 'id', absint( $input['user_id'] ) );
+				return $user
+					? Webmastery_MCP_Response::ok( self::normalize( $user ) )
+					: Webmastery_MCP_Response::legacy_error( 'not_found', 'User not found.' );
+			},
+			[ self::class, 'permission' ],
+			\Webmastery_MCP_Tool::READ,
+			\Webmastery_MCP_Tool::id_input( 'user_id', 'User ID' )
+		) );
+
+		wp_register_ability( 'webmastery-site-toolkit-for-mcp/user-access-audit', \Webmastery_MCP_Tool::def(
+			'User Access Audit',
+			'Audit administrator accounts, default admin username usage, and issued application passwords.',
+			[ self::class, 'execute_user_access_audit' ],
+			[ self::class, 'audit_permission' ]
+		) );
+	}
+
+	public static function permission(): bool|\WP_Error {
+		return Webmastery_MCP_Permissions::check( 'list_users' );
+	}
+
+	public static function audit_permission(): bool|\WP_Error {
+		return Webmastery_MCP_Permissions::check( 'edit_users' );
 	}
 
 	/**
 	 * Public user record; login and email only for callers who may edit the user.
 	 *
 	 * @param WP_User|int $user User object or ID.
-	 * @return array<string, mixed>|null Null when the user does not exist.
+	 * @return array<string, mixed>|null
 	 */
-	private static function normalize( $user ) {
+	private static function normalize( $user ): ?array {
 		$user = $user instanceof WP_User ? $user : get_userdata( $user );
 		if ( ! $user ) {
 			return null;
 		}
-
 		$data = [
 			'id'           => (int) $user->ID,
 			'display_name' => $user->display_name,
@@ -35,77 +96,39 @@ class Webmastery_MCP_Users {
 			'roles'        => array_values( array_map( 'strval', (array) $user->roles ) ),
 			'registered'   => $user->user_registered,
 		];
-
 		if ( current_user_can( 'edit_user', (int) $user->ID ) || current_user_can( 'edit_users' ) ) {
 			$data['login'] = $user->user_login;
 			$data['email'] = $user->user_email;
 		}
-
 		return Webmastery_MCP_Untrusted::mark( $data, [ 'display_name', 'nicename', 'url', 'login', 'email' ] );
-	}
-
-	/**
-	 * Permission callback for the user listing abilities.
-	 *
-	 * @return bool|WP_Error
-	 */
-	public static function permission() {
-		return Webmastery_MCP_Permissions::check( 'list_users' );
-	}
-
-	/**
-	 * Permission callback for the user access audit.
-	 *
-	 * @return bool|WP_Error
-	 */
-	public static function audit_permission() {
-		return Webmastery_MCP_Permissions::check( 'edit_users' );
 	}
 
 	/**
 	 * Administrator account record for the access audit.
 	 *
 	 * @param WP_User|int $user User object or ID.
-	 * @return array<string, mixed>|null Null when the user does not exist.
+	 * @return array<string, mixed>|null
 	 */
-	private static function normalize_admin_account( $user ) {
+	private static function normalize_admin_account( $user ): ?array {
 		$user = $user instanceof WP_User ? $user : get_userdata( $user );
 		if ( ! $user ) {
 			return null;
 		}
-
+		$last_login = null;
+		foreach ( [ 'last_login', 'last_login_at', 'last_login_time', 'wp-last-login', 'wfls-last-login' ] as $meta_key ) {
+			$value = get_user_meta( (int) $user->ID, $meta_key, true );
+			if ( '' !== $value ) {
+				$last_login = is_numeric( $value ) ? gmdate( 'c', (int) $value ) : (string) $value;
+				break;
+			}
+		}
 		return Webmastery_MCP_Untrusted::mark( [
 			'id'         => (int) $user->ID,
 			'login'      => $user->user_login,
 			'email'      => $user->user_email,
 			'registered' => $user->user_registered,
-			'last_login' => self::get_last_login( (int) $user->ID ),
+			'last_login' => $last_login,
 		], [ 'login', 'email', 'last_login' ] );
-	}
-
-	/**
-	 * Last login time recorded by a known login-tracking meta key.
-	 *
-	 * @param int $user_id User ID.
-	 * @return string|null ISO 8601 time, the raw stored value, or null when none is recorded.
-	 */
-	private static function get_last_login( $user_id ) {
-		$meta_keys = [
-			'last_login',
-			'last_login_at',
-			'last_login_time',
-			'wp-last-login',
-			'wfls-last-login',
-		];
-
-		foreach ( $meta_keys as $meta_key ) {
-			$value = get_user_meta( $user_id, $meta_key, true );
-			if ( '' !== $value ) {
-				return is_numeric( $value ) ? gmdate( 'c', (int) $value ) : (string) $value;
-			}
-		}
-
-		return null;
 	}
 
 	/**
@@ -115,12 +138,11 @@ class Webmastery_MCP_Users {
 	 * @param array<string, mixed> $password Stored application password entry.
 	 * @return array<string, mixed>
 	 */
-	private static function normalize_application_password( $user, $password ) {
+	private static function normalize_application_password( $user, array $password ): array {
 		$last_used = $password['last_used'] ?? null;
 		if ( is_numeric( $last_used ) ) {
 			$last_used = gmdate( 'c', (int) $last_used );
 		}
-
 		return Webmastery_MCP_Untrusted::mark( [
 			'user_id'    => (int) $user->ID,
 			'user_login' => $user->user_login,
@@ -129,118 +151,19 @@ class Webmastery_MCP_Users {
 		], [ 'user_login', 'app_name' ] );
 	}
 
-	private static function register_list(): void {
-		wp_register_ability( 'webmastery-site-toolkit-for-mcp/list-users', [
-			'label'               => 'List Users',
-			'description'         => 'List WordPress users with optional role, search, and pagination filters.',
-			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => \Webmastery_MCP_Tool::optional_input( [
-				'role'     => [ 'type' => 'string', 'description' => 'Filter by role slug (for example: administrator, editor, author)' ],
-				'search'   => [ 'type' => 'string', 'description' => 'Searches login, email, URL, and display name' ],
-				'per_page' => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20 ],
-				'page'     => [ 'type' => 'integer', 'minimum' => 1, 'default' => 1 ],
-				'orderby'  => [ 'type' => 'string', 'enum' => [ 'ID', 'login', 'nicename', 'email', 'url', 'registered', 'display_name' ], 'default' => 'ID' ],
-				'order'    => [ 'type' => 'string', 'enum' => [ 'ASC', 'DESC' ], 'default' => 'DESC' ],
-			] ),
-			'execute_callback'    => function ( $input ) {
-				[ 'per_page' => $per_page, 'page' => $page ] = Webmastery_MCP_Input::pagination( $input, 20, 100, null );
-
-				$args = [
-					'number'      => $per_page,
-					'offset'      => ( $page - 1 ) * $per_page,
-					'count_total' => true,
-					'orderby'     => $input['orderby'] ?? 'ID',
-					'order'       => strtoupper( $input['order'] ?? 'DESC' ),
-				];
-
-				if ( ! empty( $input['role'] ) ) {
-					$args['role'] = sanitize_key( $input['role'] );
-				}
-
-				if ( ! empty( $input['search'] ) ) {
-					$search = trim( sanitize_text_field( $input['search'] ), '*' );
-					if ( '' !== $search ) {
-						$args['search'] = '*' . $search . '*';
-					}
-				}
-
-				$query = new WP_User_Query( $args );
-				$users = $query->get_results();
-				$total = (int) $query->get_total();
-
-				return Webmastery_MCP_Response::ok( [
-					'items'       => array_values( array_filter( array_map( [ self::class, 'normalize' ], $users ) ) ),
-					'total'       => $total,
-					'total_pages' => $per_page > 0 ? (int) ceil( $total / $per_page ) : 1,
-				] );
-			},
-			'permission_callback' => [ self::class, 'permission' ],
-			'meta'                => \Webmastery_MCP_Tool::READ,
-		] );
-	}
-
-	private static function register_get(): void {
-		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-user', [
-			'label'               => 'Get User',
-			'description'         => 'Get a single WordPress user by ID.',
-			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => \Webmastery_MCP_Tool::input( [
-				'user_id' => [ 'type' => 'integer', 'description' => 'User ID' ],
-			], [ 'user_id' ] ),
-			'execute_callback'    => function ( $input ) {
-				$user = get_user_by( 'id', absint( $input['user_id'] ) );
-
-				if ( ! $user ) {
-					return Webmastery_MCP_Response::legacy_error( 'not_found', 'User not found.' );
-				}
-
-				return [ 'success' => true, 'data' => self::normalize( $user ) ];
-			},
-			'permission_callback' => [ self::class, 'permission' ],
-			'meta'                => \Webmastery_MCP_Tool::READ,
-		] );
-	}
-
-	private static function register_user_access_audit(): void {
-		wp_register_ability( 'webmastery-site-toolkit-for-mcp/user-access-audit', [
-			'label'               => 'User Access Audit',
-			'description'         => 'Audit administrator accounts, default admin username usage, and issued application passwords.',
-			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'execute_callback'    => [ self::class, 'execute_user_access_audit' ],
-			'permission_callback' => [ self::class, 'audit_permission' ],
-			'meta'                => \Webmastery_MCP_Tool::READ,
-		] );
-	}
-
-	/**
-	 * Administrator accounts above this count produce a review warning.
-	 */
-	private const ADMIN_WARNING_THRESHOLD = 3;
-
 	/**
 	 * Audit administrator accounts and their application passwords.
 	 *
 	 * @param array<string, mixed> $input Ability input (unused).
 	 * @return array<string, mixed>
 	 */
-	public static function execute_user_access_audit( $input = [] ) {
-		$query        = new WP_User_Query(
-			[
-				'role'    => 'administrator',
-				'orderby' => 'ID',
-				'order'   => 'ASC',
-			]
-		);
-		$admin_users  = $query->get_results();
+	public static function execute_user_access_audit( $input = [] ): array {
+		$admin_users  = ( new WP_User_Query( [ 'role' => 'administrator', 'orderby' => 'ID', 'order' => 'ASC' ] ) )->get_results();
 		$admin_count  = count( $admin_users );
 		$admin_exists = (bool) get_user_by( 'login', 'admin' );
 
-		// Network-wide super admins hold every capability on every site, including ones without a site role.
 		$super_logins = is_multisite() ? array_values( array_filter( array_map( 'strval', (array) get_super_admins() ), static fn( $login ) => '' !== $login ) ) : [];
-		$super_admins = array_map(
-			static fn( $login ) => Webmastery_MCP_Untrusted::mark( [ 'login' => $login ], [ 'login' ] ),
-			$super_logins
-		);
+		$super_admins = array_map( static fn( $login ) => Webmastery_MCP_Untrusted::mark( [ 'login' => $login ], [ 'login' ] ), $super_logins );
 		$scan_users   = [];
 		foreach ( $admin_users as $admin_user ) {
 			$scan_users[ (int) $admin_user->ID ] = $admin_user;
@@ -265,13 +188,12 @@ class Webmastery_MCP_Users {
 			$passwords_skip_reason = 'Application passwords require edit_users capability.';
 		} else {
 			foreach ( $scan_users as $scan_user ) {
-				// Same per-user check as core's application-passwords endpoint: on multisite only super admins may list a super admin's passwords.
+				// On multisite only super admins may list a super admin's passwords.
 				if ( ! current_user_can( 'list_app_passwords', (int) $scan_user->ID ) ) {
 					++$passwords_hidden;
 					continue;
 				}
-				$passwords = WP_Application_Passwords::get_user_application_passwords( (int) $scan_user->ID );
-				foreach ( $passwords as $password ) {
+				foreach ( WP_Application_Passwords::get_user_application_passwords( (int) $scan_user->ID ) as $password ) {
 					$application_passwords[] = self::normalize_application_password( $scan_user, $password );
 				}
 			}
@@ -305,7 +227,7 @@ class Webmastery_MCP_Users {
 			'metadata'                      => [
 				'application_passwords_skipped'     => $passwords_skipped,
 				'application_passwords_skip_reason' => $passwords_skip_reason,
-				'required_capability'                => 'edit_users',
+				'required_capability'               => 'edit_users',
 			],
 		] );
 	}

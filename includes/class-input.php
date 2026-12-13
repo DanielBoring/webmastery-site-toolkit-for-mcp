@@ -56,24 +56,16 @@ final class Webmastery_MCP_Input {
 	/**
 	 * Close an owned ability's input schema and wrap its callbacks with strict validation.
 	 *
-	 * @param array<string, mixed> $args Ability registration arguments (wp_register_ability_args filter).
+	 * @param array<string, mixed> $args Ability registration arguments.
 	 * @param string               $name Ability name.
 	 * @return array<string, mixed>
 	 */
 	public static function register_args( array $args, string $name ): array {
-		if ( ! Webmastery_MCP_Response::owns( $name ) ) {
+		if ( ! Webmastery_MCP_Response::owns( $name ) || ( isset( $args['input_schema'] ) && ! is_array( $args['input_schema'] ) ) ) {
 			return $args;
 		}
-		if ( isset( $args['input_schema'] ) && ! is_array( $args['input_schema'] ) ) {
-			return $args;
-		}
-
 		$no_input             = empty( $args['input_schema'] );
-		$schema               = self::close_schema( $no_input ? [
-			'type' => 'object',
-			'properties' => [],
-			'default' => [],
-		] : $args['input_schema'] );
+		$schema               = self::close_schema( $no_input ? [ 'type' => 'object', 'properties' => [], 'default' => [] ] : $args['input_schema'] );
 		$args['input_schema'] = $schema;
 
 		foreach ( [ 'execute_callback', 'permission_callback' ] as $key ) {
@@ -117,11 +109,9 @@ final class Webmastery_MCP_Input {
 	 * @return array{success: false, error: array{code: string, reason: string, message: string, details: stdClass}}|null
 	 */
 	public static function combined_metadata_error( string $name, $input ): ?array {
-		if ( self::is_type( $input, 'object' )
-			&& preg_match( '~^webmastery-site-toolkit-for-mcp/(?:create|update)-(?:post|page|cpt-.+)$~', $name ) ) {
-			return Webmastery_MCP_Posts::reject_combined_metadata( (array) $input );
-		}
-		return null;
+		return self::is_type( $input, 'object' ) && preg_match( '~^webmastery-site-toolkit-for-mcp/(?:create|update)-(?:post|page|cpt-.+)$~', $name )
+			? Webmastery_MCP_Posts::reject_combined_metadata( (array) $input )
+			: null;
 	}
 
 	/**
@@ -132,18 +122,12 @@ final class Webmastery_MCP_Input {
 	 * @return array{success: false, error: array{code: string, reason: string, message: string, details: stdClass}}|null
 	 */
 	private static function interlock_error( array $input, string $name ): ?array {
-		// Preserve the existing direct-callback diagnostics, not a validation bypass.
-		switch ( $name ) {
-			case 'webmastery-site-toolkit-for-mcp/bulk-publish-posts':
-			case 'webmastery-site-toolkit-for-mcp/bulk-trash-posts':
-				return Webmastery_MCP_Posts::bulk_input_error( $input );
-			case 'webmastery-site-toolkit-for-mcp/delete-media':
-				return Webmastery_MCP_Media::delete_input_error( $input );
-			case 'webmastery-site-toolkit-for-mcp/delete-category':
-			case 'webmastery-site-toolkit-for-mcp/delete-tag':
-				return Webmastery_MCP_Taxonomy::delete_input_error( $input );
-		}
-		return null;
+		return match ( $name ) {
+			'webmastery-site-toolkit-for-mcp/bulk-publish-posts', 'webmastery-site-toolkit-for-mcp/bulk-trash-posts' => Webmastery_MCP_Posts::bulk_input_error( $input ),
+			'webmastery-site-toolkit-for-mcp/delete-media'                                                           => Webmastery_MCP_Media::delete_input_error( $input ),
+			'webmastery-site-toolkit-for-mcp/delete-category', 'webmastery-site-toolkit-for-mcp/delete-tag'          => Webmastery_MCP_Taxonomy::delete_input_error( $input ),
+			default                                                                                                  => null,
+		};
 	}
 
 	/**
@@ -153,9 +137,7 @@ final class Webmastery_MCP_Input {
 	 * @return array<string, mixed>
 	 */
 	public static function close_schema( array $schema ): array {
-		// A declared property set is closed; unstructured values and explicit maps are not.
-		if ( 'object' === ( $schema['type'] ?? null ) && array_key_exists( 'properties', $schema )
-			&& ! array_key_exists( 'additionalProperties', $schema ) ) {
+		if ( 'object' === ( $schema['type'] ?? null ) && array_key_exists( 'properties', $schema ) && ! array_key_exists( 'additionalProperties', $schema ) ) {
 			$schema['additionalProperties'] = false;
 		}
 		foreach ( $schema['properties'] ?? [] as $key => $property ) {
@@ -176,14 +158,14 @@ final class Webmastery_MCP_Input {
 	 * @param array<string, mixed> $schema Public input schema.
 	 * @return WP_Error|null
 	 */
-	public static function validate( $value, array $schema ): ?WP_Error {
+	public static function validate( $value, array $schema ): ?\WP_Error {
 		$diagnostic = self::diagnose( $value, $schema );
-		if ( null !== $diagnostic ) {
-			$error = Webmastery_MCP_Response::local_error( 'ability_invalid_input', 'Ability input does not match its schema.' );
-			self::remember( $error, $diagnostic );
-			return $error;
+		if ( null === $diagnostic ) {
+			return null;
 		}
-		return null;
+		$error = Webmastery_MCP_Response::local_error( 'ability_invalid_input', 'Ability input does not match its schema.' );
+		self::remember( $error, $diagnostic );
+		return $error;
 	}
 
 	/**
@@ -195,7 +177,6 @@ final class Webmastery_MCP_Input {
 	 * @return void
 	 */
 	public static function annotate_error( WP_Error $error, $value, array $schema ): void {
-		// Keep the parent object, message and data intact. Never parse its diagnostics.
 		if ( 'ability_invalid_input' === $error->get_error_code() ) {
 			self::remember( $error, self::diagnose( $value, $schema ) );
 		}
@@ -214,8 +195,9 @@ final class Webmastery_MCP_Input {
 	/**
 	 * Replace a diagnostic without retaining its error object.
 	 *
-	 * @param WP_Error                                  $error Error identity.
+	 * @param WP_Error                                  $error      Error identity.
 	 * @param array{field: string, reason: string}|null $diagnostic Safe schema diagnostic.
+	 * @return void
 	 */
 	private static function remember( WP_Error $error, ?array $diagnostic ): void {
 		self::$diagnostics ??= new WeakMap();
@@ -226,8 +208,7 @@ final class Webmastery_MCP_Input {
 	}
 
 	private static function child_path( string $path, string $suffix ): string {
-		// Bound output without changing how deeply validation checks the input.
-		if ( '...' === substr( $path, -3 ) ) {
+		if ( str_ends_with( $path, '...' ) ) {
 			return $path;
 		}
 		return strlen( $path . $suffix ) > 240 ? $path . '...' : $path . $suffix;
@@ -241,7 +222,6 @@ final class Webmastery_MCP_Input {
 	 * @return string
 	 */
 	private static function property_path( string $path, $key ): string {
-		// Only declared schema names reach this method; other keys use a wildcard.
 		$suffix = is_string( $key ) && preg_match( '/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/D', $key ) ? '.' . $key : '.*';
 		return self::child_path( $path, $suffix );
 	}
@@ -249,9 +229,9 @@ final class Webmastery_MCP_Input {
 	/**
 	 * Find the first strict failure without reading provider diagnostics.
 	 *
-	 * @param mixed                $value Raw input.
+	 * @param mixed                $value  Raw input.
 	 * @param array<string, mixed> $schema Public schema.
-	 * @param string               $path Bounded schema path.
+	 * @param string               $path   Bounded schema path.
 	 * @return array{field: string, reason: string}|null
 	 */
 	private static function diagnose( $value, array $schema, string $path = '$' ): ?array {
@@ -270,15 +250,12 @@ final class Webmastery_MCP_Input {
 		if ( isset( $schema['enum'] ) && ! in_array( $value, $schema['enum'], true ) ) {
 			return [ 'field' => $path, 'reason' => 'enum' ];
 		}
-		if ( is_int( $value ) || is_float( $value ) ) {
-			if ( ( isset( $schema['minimum'] ) && $value < $schema['minimum'] )
-				|| ( isset( $schema['maximum'] ) && $value > $schema['maximum'] ) ) {
-				return [ 'field' => $path, 'reason' => 'bounds' ];
-			}
+		if ( ( is_int( $value ) || is_float( $value ) )
+			&& ( ( isset( $schema['minimum'] ) && $value < $schema['minimum'] ) || ( isset( $schema['maximum'] ) && $value > $schema['maximum'] ) ) ) {
+			return [ 'field' => $path, 'reason' => 'bounds' ];
 		}
 		if ( 'array' === ( $schema['type'] ?? null ) ) {
-			if ( ( isset( $schema['minItems'] ) && count( $value ) < $schema['minItems'] )
-				|| ( isset( $schema['maxItems'] ) && count( $value ) > $schema['maxItems'] ) ) {
+			if ( ( isset( $schema['minItems'] ) && count( $value ) < $schema['minItems'] ) || ( isset( $schema['maxItems'] ) && count( $value ) > $schema['maxItems'] ) ) {
 				return [ 'field' => $path, 'reason' => 'bounds' ];
 			}
 			foreach ( $value as $item ) {
@@ -299,16 +276,15 @@ final class Webmastery_MCP_Input {
 			foreach ( $object as $key => $item ) {
 				if ( array_key_exists( $key, $schema['properties'] ?? [] ) ) {
 					$diagnostic = self::diagnose( $item, $schema['properties'][ $key ], self::property_path( $path, $key ) );
-					if ( null !== $diagnostic ) {
-						return $diagnostic;
-					}
 				} elseif ( false === ( $schema['additionalProperties'] ?? true ) ) {
 					return [ 'field' => self::child_path( $path, '.*' ), 'reason' => 'unknown_property' ];
 				} elseif ( is_array( $schema['additionalProperties'] ?? null ) ) {
 					$diagnostic = self::diagnose( $item, $schema['additionalProperties'], self::child_path( $path, '.*' ) );
-					if ( null !== $diagnostic ) {
-						return $diagnostic;
-					}
+				} else {
+					$diagnostic = null;
+				}
+				if ( null !== $diagnostic ) {
+					return $diagnostic;
 				}
 			}
 		}
@@ -323,30 +299,16 @@ final class Webmastery_MCP_Input {
 	 * @return bool
 	 */
 	private static function is_type( $value, string $type ): bool {
-		switch ( $type ) {
-			case 'null':
-				return null === $value;
-			case 'boolean':
-				return is_bool( $value );
-			case 'integer':
-				return is_int( $value );
-			case 'number':
-				return is_int( $value ) || ( is_float( $value ) && is_finite( $value ) );
-			case 'string':
-				return is_string( $value );
-			case 'array':
-				return is_array( $value ) && ( [] === $value || array_keys( $value ) === range( 0, count( $value ) - 1 ) );
-			case 'object':
-				if ( $value instanceof stdClass ) {
-					return true;
-				}
-				if ( ! is_array( $value ) ) {
-					return false;
-				}
-				return [] === $value || ! self::is_type( $value, 'array' );
-			default:
-				return false;
-		}
+		return match ( $type ) {
+			'null'    => null === $value,
+			'boolean' => is_bool( $value ),
+			'integer' => is_int( $value ),
+			'number'  => is_int( $value ) || ( is_float( $value ) && is_finite( $value ) ),
+			'string'  => is_string( $value ),
+			'array'   => is_array( $value ) && ( [] === $value || array_keys( $value ) === range( 0, count( $value ) - 1 ) ),
+			'object'  => $value instanceof stdClass || ( is_array( $value ) && ( [] === $value || ! self::is_type( $value, 'array' ) ) ),
+			default   => false,
+		};
 	}
 
 	/**
