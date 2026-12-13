@@ -18,10 +18,7 @@ class Webmastery_MCP_Updates {
 			'category'            => 'webmastery-site-toolkit-for-mcp',
 			'execute_callback'    => [ self::class, 'execute' ],
 			'permission_callback' => [ self::class, 'permission' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 	}
 

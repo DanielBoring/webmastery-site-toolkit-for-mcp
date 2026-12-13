@@ -14,20 +14,13 @@ class Webmastery_MCP_Themes {
 			'label'               => 'List Themes',
 			'description'         => 'List installed themes sorted by stylesheet, with the active theme, its parent, block-theme support, header version requirements and, for callers who can update themes, cached update availability. Follow next_page until it is null.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'default'    => [],
-				'properties' => [
-					'per_page' => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 50 ],
-					'page'     => [ 'type' => 'integer', 'minimum' => 1, 'default' => 1 ],
-				],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::optional_input( [
+				'per_page' => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 50 ],
+				'page'     => [ 'type' => 'integer', 'minimum' => 1, 'default' => 1 ],
+			] ),
 			'execute_callback'    => [ self::class, 'execute_list_themes' ],
 			'permission_callback' => Webmastery_MCP_Permissions::cap( 'switch_themes' ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 	}
 

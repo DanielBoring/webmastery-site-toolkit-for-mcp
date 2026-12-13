@@ -103,10 +103,16 @@ final class Webmastery_MCP_Post_Meta {
 	 * @return array<string, string>
 	 */
 	public static function writable_keys(): array {
-		$keys = [];
-		foreach ( array_merge( array_values( self::YOAST ), array_values( self::SEOPRESS ) ) as [ $key, $type ] ) {
-			if ( null !== $type ) {
-				$keys[ $key ] = $type;
+		// Only the immutable provider definitions are shared. Always recheck user and key permissions.
+		static $keys = null;
+		if ( null === $keys ) {
+			$keys = [];
+			foreach ( [ self::YOAST, self::SEOPRESS ] as $definitions ) {
+				foreach ( $definitions as [ $key, $type ] ) {
+					if ( null !== $type ) {
+						$keys[ $key ] = $type;
+					}
+				}
 			}
 		}
 		return $keys;
@@ -125,24 +131,6 @@ final class Webmastery_MCP_Post_Meta {
 		self::register_get_post_meta();
 		self::register_update_post_meta();
 		self::register_delete_post_meta();
-	}
-
-	/**
-	 * Protected meta keys the plugin may write, mapped to their value type.
-	 *
-	 * @return array<string, string>
-	 */
-	private static function writable_protected_meta_keys() {
-		return self::writable_keys();
-	}
-
-	/**
-	 * Allowlist of protected post meta keys, keyed by meta key.
-	 *
-	 * @return array<string, true>
-	 */
-	private static function allowed_protected_post_meta_keys() {
-		return array_fill_keys( array_keys( self::writable_protected_meta_keys() ), true );
 	}
 
 	/**
@@ -174,7 +162,7 @@ final class Webmastery_MCP_Post_Meta {
 	 * @return bool
 	 */
 	private static function can_access_post_meta_key( $key ) {
-		return ! is_protected_meta( $key, 'post' ) || isset( self::allowed_protected_post_meta_keys()[ $key ] );
+		return ! is_protected_meta( $key, 'post' ) || isset( self::writable_keys()[ $key ] );
 	}
 
 	/**
@@ -215,7 +203,7 @@ final class Webmastery_MCP_Post_Meta {
 	 * @return bool
 	 */
 	private static function uses_post_meta_compatibility_auth( $key, $type, $inspect_only = false ) {
-		return ( $inspect_only || isset( self::allowed_protected_post_meta_keys()[ $key ] ) )
+		return ( $inspect_only || isset( self::writable_keys()[ $key ] ) )
 			&& ! isset( get_registered_meta_keys( 'post' )[ $key ] )
 			&& ! isset( get_registered_meta_keys( 'post', $type )[ $key ] )
 			&& ! has_filter( "auth_post_meta_{$key}" )
@@ -333,7 +321,7 @@ final class Webmastery_MCP_Post_Meta {
 	 * @return array<int|string, mixed>|bool|float|int|string|WP_Error
 	 */
 	private static function prepare_post_meta_update_value( $key, $value ) {
-		$protected_keys = self::writable_protected_meta_keys();
+		$protected_keys = self::writable_keys();
 
 		if ( isset( $protected_keys[ $key ] ) ) {
 			$normalized = self::normalize_meta_value( $value, $protected_keys[ $key ] );
@@ -401,25 +389,16 @@ final class Webmastery_MCP_Post_Meta {
 		return sanitize_text_field( (string) $value );
 	}
 
-	/**
-	 * Register the get-post-meta ability.
-	 *
-	 * @return void
-	 */
-	private static function register_get_post_meta() {
+	private static function register_get_post_meta(): void {
 		// phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key,WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Ability schema and response field names, not query arguments.
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-post-meta', [
 			'label'               => 'Get Post Meta',
 			'description'         => 'Get custom field values the caller can edit for this post. Listings omit unauthorized keys; explicit requests fail. Protected keys also require the plugin allowlist.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'post_id'  => [ 'type' => 'integer', 'description' => 'Post ID whose meta should be read.' ],
-					'meta_key' => [ 'type' => 'string', 'description' => 'Optional specific meta key to read.' ],
-				],
-				'required'   => [ 'post_id' ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'post_id'  => [ 'type' => 'integer', 'description' => 'Post ID whose meta should be read.' ],
+				'meta_key' => [ 'type' => 'string', 'description' => 'Optional specific meta key to read.' ],
+			], [ 'post_id' ] ),
 			'execute_callback'    => function ( $input ) {
 				$post_id = absint( $input['post_id'] ?? 0 );
 				$post    = get_post( $post_id );
@@ -457,46 +436,31 @@ final class Webmastery_MCP_Post_Meta {
 					}
 				}
 
-				return [
-					'success' => true,
-					'data'    => Webmastery_MCP_Untrusted::mark( [
-						'post_id' => $post_id,
-						'meta'    => $meta,
-					], [ 'meta' ] ),
-				];
+				return Webmastery_MCP_Response::ok( Webmastery_MCP_Untrusted::mark( [
+					'post_id' => $post_id,
+					'meta'    => $meta,
+				], [ 'meta' ] ) );
 			},
 			'permission_callback' => Webmastery_MCP_Post_Access::post_meta_permission(),
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 		// phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key,WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 	}
 
-	/**
-	 * Register the update-post-meta ability.
-	 *
-	 * @return void
-	 */
-	private static function register_update_post_meta() {
+	private static function register_update_post_meta(): void {
 		// phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key,WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Ability schema and response field names, not query arguments.
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/update-post-meta', [
 			'label'               => 'Update Post Meta',
 			'description'         => 'Update one allowed post meta key with a scalar or structured JSON-compatible value.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'post_id'    => [ 'type' => 'integer', 'description' => 'Post ID whose meta should be updated.' ],
-					'meta_key'   => [ 'type' => 'string', 'description' => 'Meta key to update.' ],
-					'meta_value' => [
-						'type'        => [ 'string', 'number', 'integer', 'boolean', 'object', 'array' ],
-						'description' => 'Scalar value or JSON object/array to store.',
-					],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'post_id'    => [ 'type' => 'integer', 'description' => 'Post ID whose meta should be updated.' ],
+				'meta_key'   => [ 'type' => 'string', 'description' => 'Meta key to update.' ],
+				'meta_value' => [
+					'type'        => [ 'string', 'number', 'integer', 'boolean', 'object', 'array' ],
+					'description' => 'Scalar value or JSON object/array to store.',
 				],
-				'required'   => [ 'post_id', 'meta_key', 'meta_value' ],
-			],
+			], [ 'post_id', 'meta_key', 'meta_value' ] ),
 			'execute_callback'    => function ( $input ) {
 				$post_id = absint( $input['post_id'] ?? 0 );
 				$post    = get_post( $post_id );
@@ -528,45 +492,30 @@ final class Webmastery_MCP_Post_Meta {
 				$updated        = Webmastery_MCP_Post_Writes::meta( $post_id, $key, $value );
 				$current_value  = self::normalize_post_meta_response_value( get_post_meta( $post_id, $key, true ) );
 
-				return [
-					'success' => true,
-					'data'    => Webmastery_MCP_Untrusted::mark( [
-						'post_id'        => $post_id,
-						'meta_key'       => $key,
-						'updated'        => (bool) $updated,
-						'previous_value' => $previous_value,
-						'current_value'  => $current_value,
-					], [ 'meta_key', 'previous_value', 'current_value' ] ),
-				];
+				return Webmastery_MCP_Response::ok( Webmastery_MCP_Untrusted::mark( [
+					'post_id'        => $post_id,
+					'meta_key'       => $key,
+					'updated'        => (bool) $updated,
+					'previous_value' => $previous_value,
+					'current_value'  => $current_value,
+				], [ 'meta_key', 'previous_value', 'current_value' ] ) );
 			},
 			'permission_callback' => Webmastery_MCP_Post_Access::post_meta_permission(),
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::IDEMPOTENT_WRITE,
 		] );
 		// phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key,WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 	}
 
-	/**
-	 * Register the delete-post-meta ability.
-	 *
-	 * @return void
-	 */
-	private static function register_delete_post_meta() {
+	private static function register_delete_post_meta(): void {
 		// phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Ability schema and response field names, not query arguments.
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/delete-post-meta', [
 			'label'               => 'Delete Post Meta',
 			'description'         => 'Delete one allowed post meta key from a post.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'post_id'  => [ 'type' => 'integer', 'description' => 'Post ID whose meta should be deleted.' ],
-					'meta_key' => [ 'type' => 'string', 'description' => 'Meta key to delete.' ],
-				],
-				'required'   => [ 'post_id', 'meta_key' ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'post_id'  => [ 'type' => 'integer', 'description' => 'Post ID whose meta should be deleted.' ],
+				'meta_key' => [ 'type' => 'string', 'description' => 'Meta key to delete.' ],
+			], [ 'post_id', 'meta_key' ] ),
 			'execute_callback'    => function ( $input ) {
 				$post_id = absint( $input['post_id'] ?? 0 );
 				$post    = get_post( $post_id );
@@ -593,20 +542,14 @@ final class Webmastery_MCP_Post_Meta {
 				$deleted       = delete_post_meta( $post_id, $key );
 				$deleted_count = $deleted ? $before_count : 0;
 
-				return [
-					'success' => true,
-					'data'    => Webmastery_MCP_Untrusted::mark( [
-						'post_id'       => $post_id,
-						'meta_key'      => $key,
-						'deleted_count' => $deleted_count,
-					], [ 'meta_key' ] ),
-				];
+				return Webmastery_MCP_Response::ok( Webmastery_MCP_Untrusted::mark( [
+					'post_id'       => $post_id,
+					'meta_key'      => $key,
+					'deleted_count' => $deleted_count,
+				], [ 'meta_key' ] ) );
 			},
 			'permission_callback' => Webmastery_MCP_Post_Access::post_meta_permission(),
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => true, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::IDEMPOTENT_DESTRUCTIVE,
 		] );
 		// phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 	}

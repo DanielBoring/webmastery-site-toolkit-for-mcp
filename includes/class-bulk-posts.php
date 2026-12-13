@@ -92,12 +92,7 @@ final class Webmastery_MCP_Bulk_Posts {
 		return $result;
 	}
 
-	/**
-	 * Register the bulk-trash-posts ability.
-	 *
-	 * @return void
-	 */
-	private static function register_bulk_trash_posts() {
+	private static function register_bulk_trash_posts(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/bulk-trash-posts', [
 			'label'               => 'Bulk Trash Posts',
 			'description'         => 'Move up to 100 WordPress post IDs to trash with confirm:true. Use dry_run:true to check eligibility without writes. Duplicate IDs are processed once. Refuses to delete when site trash is disabled.',
@@ -145,19 +140,11 @@ final class Webmastery_MCP_Bulk_Posts {
 				return self::bulk_post_summary( $ids, $successes, $failures, $dry_run );
 			},
 			'permission_callback' => Webmastery_MCP_Post_Access::permission( 'delete_posts' ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => true, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::DESTRUCTIVE,
 		] );
 	}
 
-	/**
-	 * Register the bulk-publish-posts ability.
-	 *
-	 * @return void
-	 */
-	private static function register_bulk_publish_posts() {
+	private static function register_bulk_publish_posts(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/bulk-publish-posts', [
 			'label'               => 'Bulk Publish Posts',
 			'description'         => 'Publish up to 100 draft WordPress post IDs with confirm:true. Use dry_run:true to check eligibility without writes. Duplicate IDs are processed once.',
@@ -216,10 +203,7 @@ final class Webmastery_MCP_Bulk_Posts {
 				return self::bulk_post_summary( $ids, $successes, $failures, $dry_run );
 			},
 			'permission_callback' => Webmastery_MCP_Post_Access::permission( 'publish_posts' ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => true, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::DESTRUCTIVE,
 		] );
 	}
 }

@@ -261,31 +261,22 @@ final class Webmastery_MCP_Content_Patch {
 		return $matches;
 	}
 
-	/**
-	 * Register the list-content-blocks ability.
-	 *
-	 * @return void
-	 */
-	private static function register_list_content_blocks() {
+	private static function register_list_content_blocks(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/list-content-blocks', [
 			'label'               => 'List Content Blocks',
 			'description'         => 'List Gutenberg block paths and hashes for a post or page.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'content_id'   => [
-						'type'        => 'integer',
-						'description' => 'Post or page ID to inspect',
-					],
-					'content_type' => [
-						'type'        => 'string',
-						'enum'        => [ 'post', 'page' ],
-						'description' => 'Content type to inspect.',
-					],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'content_id'   => [
+					'type'        => 'integer',
+					'description' => 'Post or page ID to inspect',
 				],
-				'required'   => [ 'content_id', 'content_type' ],
-			],
+				'content_type' => [
+					'type'        => 'string',
+					'enum'        => [ 'post', 'page' ],
+					'description' => 'Content type to inspect.',
+				],
+			], [ 'content_id', 'content_type' ] ),
 			'execute_callback'    => function ( $input ) {
 				$post = Webmastery_MCP_Post_Access::get_content_target( $input['content_id'], $input['content_type'] );
 
@@ -306,69 +297,54 @@ final class Webmastery_MCP_Content_Patch {
 					$data['hint'] = 'This post has no block markup. Use patch-post-content with target_type exact to change part of it.';
 				}
 
-				return [
-					'success' => true,
-					'data'    => $data,
-				];
+				return Webmastery_MCP_Response::ok( $data );
 			},
 			'permission_callback' => Webmastery_MCP_Post_Access::content_permission(),
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 	}
 
-	/**
-	 * Register the patch-content-block ability.
-	 *
-	 * @return void
-	 */
-	private static function register_patch_content_block() {
+	private static function register_patch_content_block(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/patch-content-block', [
 			'label'               => 'Patch Content Block',
 			'description'         => 'Replace one exact Gutenberg block in a post or page by path or unique hash.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'content_id'            => [
-						'type'        => 'integer',
-						'description' => 'Post or page ID to patch',
-					],
-					'content_type'          => [
-						'type'        => 'string',
-						'enum'        => [ 'post', 'page' ],
-						'description' => 'Content type to patch.',
-					],
-					'target_type'           => [
-						'type'        => 'string',
-						'enum'        => [ 'block_path', 'block_hash' ],
-						'description' => 'Use block_path from list-content-blocks, or a unique block_hash.',
-					],
-					'block_path'            => [
-						'type'        => 'string',
-						'description' => 'Dotted block path, such as 0 or 2.1.',
-					],
-					'block_hash'            => [
-						'type'        => 'string',
-						'description' => 'Current block hash from list-content-blocks.',
-					],
-					'replacement_content'   => [
-						'type'        => 'string',
-						'description' => 'Replacement content that parses to exactly one block.',
-					],
-					'expected_block_hash'   => [
-						'type'        => 'string',
-						'description' => 'Optional expected hash for the block at the target path.',
-					],
-					'expected_content_hash' => [
-						'type'        => 'string',
-						'description' => 'Optional sha256 hash of the current post_content.',
-					],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'content_id'            => [
+					'type'        => 'integer',
+					'description' => 'Post or page ID to patch',
 				],
-				'required'   => [ 'content_id', 'content_type', 'target_type', 'replacement_content' ],
-			],
+				'content_type'          => [
+					'type'        => 'string',
+					'enum'        => [ 'post', 'page' ],
+					'description' => 'Content type to patch.',
+				],
+				'target_type'           => [
+					'type'        => 'string',
+					'enum'        => [ 'block_path', 'block_hash' ],
+					'description' => 'Use block_path from list-content-blocks, or a unique block_hash.',
+				],
+				'block_path'            => [
+					'type'        => 'string',
+					'description' => 'Dotted block path, such as 0 or 2.1.',
+				],
+				'block_hash'            => [
+					'type'        => 'string',
+					'description' => 'Current block hash from list-content-blocks.',
+				],
+				'replacement_content'   => [
+					'type'        => 'string',
+					'description' => 'Replacement content that parses to exactly one block.',
+				],
+				'expected_block_hash'   => [
+					'type'        => 'string',
+					'description' => 'Optional expected hash for the block at the target path.',
+				],
+				'expected_content_hash' => [
+					'type'        => 'string',
+					'description' => 'Optional sha256 hash of the current post_content.',
+				],
+			], [ 'content_id', 'content_type', 'target_type', 'replacement_content' ] ),
 			'execute_callback'    => function ( $input ) {
 				$post = Webmastery_MCP_Post_Access::get_content_target( $input['content_id'], $input['content_type'] );
 
@@ -445,28 +421,22 @@ final class Webmastery_MCP_Content_Patch {
 				$updated_post = get_post( $post->ID );
 				$path         = implode( '.', $segments );
 
-				return [
-					'success' => true,
-					'data'    => Webmastery_MCP_Untrusted::mark( [
-						'id'                  => $post->ID,
-						'type'                => $post->post_type,
-						'target'              => [
-							'type'       => $target_type,
-							'block_path' => $path,
-						],
-						'block_hash_before'   => $before_block_hash,
-						'block_hash_after'    => self::block_hash( $replacement_blocks[0] ),
-						'content_hash_before' => $before_hash,
-						'content_hash_after'  => self::content_hash( $updated_post->post_content ),
-						'content'             => $updated_post->post_content,
-					], [ 'content' ] ),
-				];
+				return Webmastery_MCP_Response::ok( Webmastery_MCP_Untrusted::mark( [
+					'id'                  => $post->ID,
+					'type'                => $post->post_type,
+					'target'              => [
+						'type'       => $target_type,
+						'block_path' => $path,
+					],
+					'block_hash_before'   => $before_block_hash,
+					'block_hash_after'    => self::block_hash( $replacement_blocks[0] ),
+					'content_hash_before' => $before_hash,
+					'content_hash_after'  => self::content_hash( $updated_post->post_content ),
+					'content'             => $updated_post->post_content,
+				], [ 'content' ] ) );
 			},
 			'permission_callback' => Webmastery_MCP_Post_Access::content_permission(),
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => false, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::WRITE,
 		] );
 	}
 
@@ -552,51 +522,42 @@ final class Webmastery_MCP_Content_Patch {
 		];
 	}
 
-	/**
-	 * Register the patch-post-content ability.
-	 *
-	 * @return void
-	 */
-	private static function register_patch_post_content() {
+	private static function register_patch_post_content(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/patch-post-content', [
 			'label'               => 'Patch Post Content',
 			'description'         => 'Safely update one targeted part of a post, page, or eligible custom post type body without replacing the full content.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'post_id'               => [
-						'type'        => 'integer',
-						'description' => 'Post, page, or custom post type ID to patch.',
-					],
-					'content_type'          => [
-						'type'        => 'string',
-						'description' => 'Optional expected content type slug, such as post, page, or an eligible custom post type.',
-					],
-					'target_type'           => [
-						'type'        => 'string',
-						'enum'        => [ 'heading', 'exact' ],
-						'description' => 'Use heading for block-aware section replacement, or exact for strict raw-content replacement.',
-					],
-					'heading_text'          => [
-						'type'        => 'string',
-						'description' => 'Exact heading text to target when target_type is heading.',
-					],
-					'old_content'           => [
-						'type'        => 'string',
-						'description' => 'Exact current content to replace when target_type is exact.',
-					],
-					'replacement_content'   => [
-						'type'        => 'string',
-						'description' => 'Replacement HTML or block markup for the targeted content.',
-					],
-					'expected_content_hash' => [
-						'type'        => 'string',
-						'description' => 'Optional sha256 hash of the current post_content; fails if the content changed before patching.',
-					],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'post_id'               => [
+					'type'        => 'integer',
+					'description' => 'Post, page, or custom post type ID to patch.',
 				],
-				'required'   => [ 'post_id', 'target_type', 'replacement_content' ],
-			],
+				'content_type'          => [
+					'type'        => 'string',
+					'description' => 'Optional expected content type slug, such as post, page, or an eligible custom post type.',
+				],
+				'target_type'           => [
+					'type'        => 'string',
+					'enum'        => [ 'heading', 'exact' ],
+					'description' => 'Use heading for block-aware section replacement, or exact for strict raw-content replacement.',
+				],
+				'heading_text'          => [
+					'type'        => 'string',
+					'description' => 'Exact heading text to target when target_type is heading.',
+				],
+				'old_content'           => [
+					'type'        => 'string',
+					'description' => 'Exact current content to replace when target_type is exact.',
+				],
+				'replacement_content'   => [
+					'type'        => 'string',
+					'description' => 'Replacement HTML or block markup for the targeted content.',
+				],
+				'expected_content_hash' => [
+					'type'        => 'string',
+					'description' => 'Optional sha256 hash of the current post_content; fails if the content changed before patching.',
+				],
+			], [ 'post_id', 'target_type', 'replacement_content' ] ),
 			'execute_callback'    => function ( $input ) {
 				$post = Webmastery_MCP_Post_Access::get_patch_content_target( $input['post_id'], $input['content_type'] ?? '' );
 
@@ -659,24 +620,18 @@ final class Webmastery_MCP_Content_Patch {
 				$updated_post = get_post( $id );
 				$after_hash   = self::content_hash( $updated_post->post_content );
 
-				return [
-					'success' => true,
-					'data'    => [
-						'id'                  => $id,
-						'type'                => $post->post_type,
-						'target'              => Webmastery_MCP_Untrusted::mark( $patch['target'], [ 'heading_text' ] ),
-						'replaced_blocks'     => $patch['replaced_blocks'],
-						'content_hash_before' => $before_hash,
-						'content_hash_after'  => $after_hash,
-						'post'                => Webmastery_MCP_Posts::normalize( $id ),
-					],
-				];
+				return Webmastery_MCP_Response::ok( [
+					'id'                  => $id,
+					'type'                => $post->post_type,
+					'target'              => Webmastery_MCP_Untrusted::mark( $patch['target'], [ 'heading_text' ] ),
+					'replaced_blocks'     => $patch['replaced_blocks'],
+					'content_hash_before' => $before_hash,
+					'content_hash_after'  => $after_hash,
+					'post'                => Webmastery_MCP_Posts::normalize( $id ),
+				] );
 			},
 			'permission_callback' => Webmastery_MCP_Post_Access::patch_post_content_permission(),
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => false, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::WRITE,
 		] );
 	}
 }

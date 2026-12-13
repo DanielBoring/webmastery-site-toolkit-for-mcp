@@ -48,10 +48,7 @@ class Webmastery_MCP_Security {
 			'category'            => 'webmastery-site-toolkit-for-mcp',
 			'execute_callback'    => [ self::class, 'execute' ],
 			'permission_callback' => Webmastery_MCP_Permissions::admin(),
-			'meta' => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 	}
 
@@ -288,19 +285,16 @@ class Webmastery_MCP_Security {
 			$warn[] = [ 'check' => 'two_factor', 'label' => 'No known two-factor plugin detected', 'detail' => 'Detection is limited to a list of known plugins. Two-factor authentication may be provided another way, for example at the host or identity provider.' ];
 		}
 
-		return [
-			'success' => true,
-			'data'    => [
-				'summary' => [
-					'fail' => count( $fail ),
-					'warn' => count( $warn ),
-					'pass' => count( $pass ),
-				],
-				'fail' => $fail,
-				'warn' => $warn,
-				'pass' => $pass,
+		return \Webmastery_MCP_Response::ok( [
+			'summary' => [
+				'fail' => count( $fail ),
+				'warn' => count( $warn ),
+				'pass' => count( $pass ),
 			],
-		];
+			'fail' => $fail,
+			'warn' => $warn,
+			'pass' => $pass,
+		] );
 	}
 
 	/**

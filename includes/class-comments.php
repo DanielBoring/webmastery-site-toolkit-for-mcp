@@ -146,27 +146,18 @@ class Webmastery_MCP_Comments {
 		return $comment;
 	}
 
-	/**
-	 * Register the list-comments ability.
-	 *
-	 * @return void
-	 */
-	private static function register_list() {
+	private static function register_list(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/list-comments', [
 			'label'               => 'List Comments',
 			'description'         => 'List WordPress comments with optional filters.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'default'    => [],
-				'properties' => [
-					'post_id'  => [ 'type' => 'integer', 'description' => 'Filter by post ID' ],
-					'status'   => [ 'type' => 'string', 'enum' => [ 'approve', 'hold', 'spam', 'trash', 'all' ], 'default' => 'all' ],
-					'per_page' => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20 ],
-					'page'     => [ 'type' => 'integer', 'minimum' => 1, 'default' => 1 ],
-					'search'   => [ 'type' => 'string' ],
-				],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::optional_input( [
+				'post_id'  => [ 'type' => 'integer', 'description' => 'Filter by post ID' ],
+				'status'   => [ 'type' => 'string', 'enum' => [ 'approve', 'hold', 'spam', 'trash', 'all' ], 'default' => 'all' ],
+				'per_page' => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20 ],
+				'page'     => [ 'type' => 'integer', 'minimum' => 1, 'default' => 1 ],
+				'search'   => [ 'type' => 'string' ],
+			] ),
 			'execute_callback'    => function ( $input ) {
 				[ 'per_page' => $per_page, 'page' => $page ] = Webmastery_MCP_Input::pagination( $input, 20, 100, null );
 				$args                                        = [
@@ -185,41 +176,26 @@ class Webmastery_MCP_Comments {
 				$comments = get_comments( $args );
 				$total    = (int) get_comments( array_merge( $args, [ 'count' => true, 'number' => 0, 'offset' => 0 ] ) );
 
-				return [
-					'success' => true,
-					'data'    => [
-						'items'       => array_map( [ self::class, 'normalize' ], $comments ),
-						'total'       => $total,
-						'total_pages' => $args['number'] > 0 ? (int) ceil( $total / $args['number'] ) : 1,
-					],
-				];
+				return Webmastery_MCP_Response::ok( [
+					'items'       => array_map( [ self::class, 'normalize' ], $comments ),
+					'total'       => $total,
+					'total_pages' => $args['number'] > 0 ? (int) ceil( $total / $args['number'] ) : 1,
+				] );
 			},
 			'permission_callback' => Webmastery_MCP_Permissions::cap( 'moderate_comments' ),
-			'meta' => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 	}
 
-	/**
-	 * Register the reply-comment ability.
-	 *
-	 * @return void
-	 */
-	private static function register_reply() {
+	private static function register_reply(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/reply-comment', [
 			'label'               => 'Reply Comment',
 			'description'         => 'Create a threaded reply under an existing WordPress comment as the authenticated user.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'comment_id' => [ 'type' => 'integer', 'description' => 'Parent comment ID' ],
-					'content'    => [ 'type' => 'string', 'description' => 'Reply comment content' ],
-				],
-				'required'   => [ 'comment_id', 'content' ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'comment_id' => [ 'type' => 'integer', 'description' => 'Parent comment ID' ],
+				'content'    => [ 'type' => 'string', 'description' => 'Reply comment content' ],
+			], [ 'comment_id', 'content' ] ),
 			'execute_callback'    => function ( $input ) {
 				$parent = self::get_comment_or_error( $input['comment_id'] ?? 0 );
 
@@ -279,32 +255,20 @@ class Webmastery_MCP_Comments {
 				];
 			},
 			'permission_callback' => self::reply_permission(),
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => false, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::WRITE,
 		] );
 	}
 
-	/**
-	 * Register the update-comment ability.
-	 *
-	 * @return void
-	 */
-	private static function register_update() {
+	private static function register_update(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/update-comment', [
 			'label'               => 'Update Comment',
 			'description'         => 'Update WordPress comment content and optionally apply a moderated status.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'comment_id' => [ 'type' => 'integer', 'description' => 'Comment ID' ],
-					'content'    => [ 'type' => 'string', 'description' => 'Updated comment content' ],
-					'status'     => [ 'type' => 'string', 'description' => 'Optional moderation status to apply: approve, hold, spam, or trash' ],
-				],
-				'required'   => [ 'comment_id', 'content' ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'comment_id' => [ 'type' => 'integer', 'description' => 'Comment ID' ],
+				'content'    => [ 'type' => 'string', 'description' => 'Updated comment content' ],
+				'status'     => [ 'type' => 'string', 'description' => 'Optional moderation status to apply: approve, hold, spam, or trash' ],
+			], [ 'comment_id', 'content' ] ),
 			'execute_callback'    => function ( $input ) {
 				$comment = self::moderate_comment_or_error( $input );
 
@@ -378,10 +342,7 @@ class Webmastery_MCP_Comments {
 				];
 			},
 			'permission_callback' => self::moderate_permission(),
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => true, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::DESTRUCTIVE,
 		] );
 	}
 
@@ -398,13 +359,9 @@ class Webmastery_MCP_Comments {
 			'label'               => $label,
 			'description'         => "{$label} by ID.",
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'comment_id' => [ 'type' => 'integer', 'description' => 'Comment ID' ],
-				],
-				'required'   => [ 'comment_id' ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'comment_id' => [ 'type' => 'integer', 'description' => 'Comment ID' ],
+			], [ 'comment_id' ] ),
 			'execute_callback'    => function ( $input ) use ( $wp_status, $label ) {
 				$comment = self::moderate_comment_or_error( $input );
 
@@ -422,10 +379,7 @@ class Webmastery_MCP_Comments {
 				return [ 'success' => true, 'data' => [ 'id' => $id, 'status' => wp_get_comment_status( $id ) ] ];
 			},
 			'permission_callback' => self::moderate_permission(),
-			'meta' => [
-				'annotations' => [ 'readonly' => false, 'destructive' => 'trash' === $wp_status || 'spam' === $wp_status, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => 'trash' === $wp_status || 'spam' === $wp_status ? \Webmastery_MCP_Tool::DESTRUCTIVE : \Webmastery_MCP_Tool::WRITE,
 		] );
 	}
 }

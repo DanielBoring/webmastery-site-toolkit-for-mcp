@@ -129,28 +129,19 @@ class Webmastery_MCP_Users {
 		], [ 'user_login', 'app_name' ] );
 	}
 
-	/**
-	 * Register the list-users ability.
-	 *
-	 * @return void
-	 */
-	private static function register_list() {
+	private static function register_list(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/list-users', [
 			'label'               => 'List Users',
 			'description'         => 'List WordPress users with optional role, search, and pagination filters.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'default'    => [],
-				'properties' => [
-					'role'     => [ 'type' => 'string', 'description' => 'Filter by role slug (for example: administrator, editor, author)' ],
-					'search'   => [ 'type' => 'string', 'description' => 'Searches login, email, URL, and display name' ],
-					'per_page' => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20 ],
-					'page'     => [ 'type' => 'integer', 'minimum' => 1, 'default' => 1 ],
-					'orderby'  => [ 'type' => 'string', 'enum' => [ 'ID', 'login', 'nicename', 'email', 'url', 'registered', 'display_name' ], 'default' => 'ID' ],
-					'order'    => [ 'type' => 'string', 'enum' => [ 'ASC', 'DESC' ], 'default' => 'DESC' ],
-				],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::optional_input( [
+				'role'     => [ 'type' => 'string', 'description' => 'Filter by role slug (for example: administrator, editor, author)' ],
+				'search'   => [ 'type' => 'string', 'description' => 'Searches login, email, URL, and display name' ],
+				'per_page' => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20 ],
+				'page'     => [ 'type' => 'integer', 'minimum' => 1, 'default' => 1 ],
+				'orderby'  => [ 'type' => 'string', 'enum' => [ 'ID', 'login', 'nicename', 'email', 'url', 'registered', 'display_name' ], 'default' => 'ID' ],
+				'order'    => [ 'type' => 'string', 'enum' => [ 'ASC', 'DESC' ], 'default' => 'DESC' ],
+			] ),
 			'execute_callback'    => function ( $input ) {
 				[ 'per_page' => $per_page, 'page' => $page ] = Webmastery_MCP_Input::pagination( $input, 20, 100, null );
 
@@ -177,40 +168,25 @@ class Webmastery_MCP_Users {
 				$users = $query->get_results();
 				$total = (int) $query->get_total();
 
-				return [
-					'success' => true,
-					'data'    => [
-						'items'       => array_values( array_filter( array_map( [ self::class, 'normalize' ], $users ) ) ),
-						'total'       => $total,
-						'total_pages' => $per_page > 0 ? (int) ceil( $total / $per_page ) : 1,
-					],
-				];
+				return Webmastery_MCP_Response::ok( [
+					'items'       => array_values( array_filter( array_map( [ self::class, 'normalize' ], $users ) ) ),
+					'total'       => $total,
+					'total_pages' => $per_page > 0 ? (int) ceil( $total / $per_page ) : 1,
+				] );
 			},
 			'permission_callback' => [ self::class, 'permission' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 	}
 
-	/**
-	 * Register the get-user ability.
-	 *
-	 * @return void
-	 */
-	private static function register_get() {
+	private static function register_get(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-user', [
 			'label'               => 'Get User',
 			'description'         => 'Get a single WordPress user by ID.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'user_id' => [ 'type' => 'integer', 'description' => 'User ID' ],
-				],
-				'required'   => [ 'user_id' ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'user_id' => [ 'type' => 'integer', 'description' => 'User ID' ],
+			], [ 'user_id' ] ),
 			'execute_callback'    => function ( $input ) {
 				$user = get_user_by( 'id', absint( $input['user_id'] ) );
 
@@ -221,29 +197,18 @@ class Webmastery_MCP_Users {
 				return [ 'success' => true, 'data' => self::normalize( $user ) ];
 			},
 			'permission_callback' => [ self::class, 'permission' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 	}
 
-	/**
-	 * Register the user-access-audit ability.
-	 *
-	 * @return void
-	 */
-	private static function register_user_access_audit() {
+	private static function register_user_access_audit(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/user-access-audit', [
 			'label'               => 'User Access Audit',
 			'description'         => 'Audit administrator accounts, default admin username usage, and issued application passwords.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
 			'execute_callback'    => [ self::class, 'execute_user_access_audit' ],
 			'permission_callback' => [ self::class, 'audit_permission' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 	}
 
@@ -329,22 +294,19 @@ class Webmastery_MCP_Users {
 			$warnings[] = $passwords_skip_reason;
 		}
 
-		return [
-			'success' => true,
-			'data'    => [
-				'admin_accounts'                => array_values( array_filter( array_map( [ self::class, 'normalize_admin_account' ], $admin_users ) ) ),
-				'admin_count'                   => $admin_count,
-				'super_admins'                  => $super_admins,
-				'super_admin_count'             => count( $super_admins ),
-				'default_admin_username_exists' => $admin_exists,
-				'application_passwords'         => $application_passwords,
-				'warnings'                      => $warnings,
-				'metadata'                      => [
-					'application_passwords_skipped'     => $passwords_skipped,
-					'application_passwords_skip_reason' => $passwords_skip_reason,
-					'required_capability'                => 'edit_users',
-				],
+		return Webmastery_MCP_Response::ok( [
+			'admin_accounts'                => array_values( array_filter( array_map( [ self::class, 'normalize_admin_account' ], $admin_users ) ) ),
+			'admin_count'                   => $admin_count,
+			'super_admins'                  => $super_admins,
+			'super_admin_count'             => count( $super_admins ),
+			'default_admin_username_exists' => $admin_exists,
+			'application_passwords'         => $application_passwords,
+			'warnings'                      => $warnings,
+			'metadata'                      => [
+				'application_passwords_skipped'     => $passwords_skipped,
+				'application_passwords_skip_reason' => $passwords_skip_reason,
+				'required_capability'                => 'edit_users',
 			],
-		];
+		] );
 	}
 }

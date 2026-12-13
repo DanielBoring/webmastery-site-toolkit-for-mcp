@@ -106,6 +106,28 @@ final class Webmastery_MCP_List_Query {
 	}
 
 	/**
+	 * Shared filters and projection for posts, pages and custom post types.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function posts_schema(): array {
+		return [
+			'type'       => 'object',
+			'default'    => [],
+			'properties' => [
+				'status'   => [ 'type' => 'string', 'enum' => [ 'publish', 'draft', 'pending', 'private', 'trash', 'any' ], 'default' => 'any' ],
+				'search'   => [ 'type' => 'string' ],
+				'per_page' => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20 ],
+				'page'     => [ 'type' => 'integer', 'minimum' => 1, 'default' => 1 ],
+				'author'   => [ 'type' => 'integer' ],
+				'orderby'  => [ 'type' => 'string', 'enum' => [ 'date', 'title', 'modified', 'id' ], 'default' => 'date' ],
+				'order'    => [ 'type' => 'string', 'enum' => [ 'ASC', 'DESC' ], 'default' => 'DESC' ],
+				'fields'   => self::fields_schema(),
+			],
+		];
+	}
+
+	/**
 	 * Schema for the summary/full field projection input.
 	 *
 	 * @return array{type: string, enum: list<string>, default: string, description: string}

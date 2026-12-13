@@ -402,26 +402,17 @@ class Webmastery_MCP_Media {
 		return Webmastery_MCP_Permissions::object( 'attachment', $input_key, $cap, 'Media item not found.', "Requires {$cap} capability for this media item." );
 	}
 
-	/**
-	 * Register the list-media ability.
-	 *
-	 * @return void
-	 */
-	private static function register_list() {
+	private static function register_list(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/list-media', [
 			'label'               => 'List Media',
 			'description'         => 'List WordPress media in bounded candidate windows. Follow next_page even for empty items; no exact totals.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'default'    => [],
-				'properties' => [
-					'mime_type' => [ 'type' => 'string', 'description' => 'Filter by MIME type, such as image/jpeg or application/pdf' ],
-					'search'    => [ 'type' => 'string' ],
-					'per_page'  => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20 ],
-					'page'      => [ 'type' => 'integer', 'minimum' => 1, 'default' => 1 ],
-				],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::optional_input( [
+				'mime_type' => [ 'type' => 'string', 'description' => 'Filter by MIME type, such as image/jpeg or application/pdf' ],
+				'search'    => [ 'type' => 'string' ],
+				'per_page'  => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20 ],
+				'page'      => [ 'type' => 'integer', 'minimum' => 1, 'default' => 1 ],
+			] ),
 			'execute_callback'    => function ( $input ) {
 				$args = [
 					'post_type'      => 'attachment',
@@ -446,36 +437,21 @@ class Webmastery_MCP_Media {
 					return Webmastery_MCP_Response::from_wp_error( $data );
 				}
 
-				return [
-					'success' => true,
-					'data'    => $data,
-				];
+				return Webmastery_MCP_Response::ok( $data );
 			},
 			'permission_callback' => self::permission( 'upload_files' ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 	}
 
-	/**
-	 * Register the get-media ability.
-	 *
-	 * @return void
-	 */
-	private static function register_get() {
+	private static function register_get(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-media', [
 			'label'               => 'Get Media',
 			'description'         => 'Get a single WordPress media item by ID.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'media_id' => [ 'type' => 'integer', 'description' => 'Media attachment ID' ],
-				],
-				'required'   => [ 'media_id' ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'media_id' => [ 'type' => 'integer', 'description' => 'Media attachment ID' ],
+			], [ 'media_id' ] ),
 			'execute_callback'    => function ( $input ) {
 				$id         = absint( $input['media_id'] );
 				$attachment = get_post( $id );
@@ -490,35 +466,23 @@ class Webmastery_MCP_Media {
 				return [ 'success' => true, 'data' => self::normalize( $attachment ) ];
 			},
 			'permission_callback' => self::attachment_permission( 'media_id', 'edit_post' ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 	}
 
-	/**
-	 * Register the upload-image ability.
-	 *
-	 * @return void
-	 */
-	private static function register_upload_image() {
+	private static function register_upload_image(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/upload-image', [
 			'label'               => 'Upload Image from URL',
 			'description'         => 'Download a public image URL into the WordPress media library and optionally set it as a featured image.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'image_url'    => [ 'type' => 'string', 'description' => 'Public http or https image URL to sideload' ],
-					'post_id'      => [ 'type' => 'integer', 'description' => 'Optional post or page ID to attach the image to' ],
-					'set_featured' => [ 'type' => 'boolean', 'default' => false, 'description' => 'Set the uploaded image as the featured image for post_id' ],
-					'title'        => [ 'type' => 'string' ],
-					'alt_text'     => [ 'type' => 'string' ],
-					'caption'      => [ 'type' => 'string' ],
-				],
-				'required'   => [ 'image_url' ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'image_url'    => [ 'type' => 'string', 'description' => 'Public http or https image URL to sideload' ],
+				'post_id'      => [ 'type' => 'integer', 'description' => 'Optional post or page ID to attach the image to' ],
+				'set_featured' => [ 'type' => 'boolean', 'default' => false, 'description' => 'Set the uploaded image as the featured image for post_id' ],
+				'title'        => [ 'type' => 'string' ],
+				'alt_text'     => [ 'type' => 'string' ],
+				'caption'      => [ 'type' => 'string' ],
+			], [ 'image_url' ] ),
 			'execute_callback'    => function ( $input ) {
 				$permission = self::upload_image_permission( $input );
 				if ( is_wp_error( $permission ) ) {
@@ -637,33 +601,21 @@ class Webmastery_MCP_Media {
 				return [ 'success' => true, 'data' => self::normalize( $attachment_id ) ];
 			},
 			'permission_callback' => [ self::class, 'upload_image_permission' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => false, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::WRITE,
 		] );
 	}
 
-	/**
-	 * Register the update-media ability.
-	 *
-	 * @return void
-	 */
-	private static function register_update() {
+	private static function register_update(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/update-media', [
 			'label'               => 'Update Media',
 			'description'         => 'Update media alt text, title, and caption.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'media_id' => [ 'type' => 'integer', 'description' => 'Media attachment ID to update' ],
-					'alt_text' => [ 'type' => 'string' ],
-					'title'    => [ 'type' => 'string' ],
-					'caption'  => [ 'type' => 'string' ],
-				],
-				'required'   => [ 'media_id' ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'media_id' => [ 'type' => 'integer', 'description' => 'Media attachment ID to update' ],
+				'alt_text' => [ 'type' => 'string' ],
+				'title'    => [ 'type' => 'string' ],
+				'caption'  => [ 'type' => 'string' ],
+			], [ 'media_id' ] ),
 			'execute_callback'    => function ( $input ) {
 				$id         = absint( $input['media_id'] );
 				$attachment = get_post( $id );
@@ -699,10 +651,7 @@ class Webmastery_MCP_Media {
 				return [ 'success' => true, 'data' => self::normalize( $id ) ];
 			},
 			'permission_callback' => self::attachment_permission( 'media_id', 'edit_post' ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => false, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::WRITE,
 		] );
 	}
 
@@ -722,25 +671,16 @@ class Webmastery_MCP_Media {
 		return null;
 	}
 
-	/**
-	 * Register the delete-media ability.
-	 *
-	 * @return void
-	 */
-	private static function register_delete() {
+	private static function register_delete(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/delete-media', [
 			'label'               => 'Delete Media',
 			'description'         => 'Permanently delete a WordPress media item with confirm:true. Known featured-image or literal content URL/GUID references block deletion unless force:true. A successful scan is required even with force.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'media_id' => [ 'type' => 'integer', 'description' => 'Media attachment ID to permanently delete' ],
-					'confirm'  => [ 'type' => 'boolean', 'enum' => [ true ], 'description' => 'Must be exactly true to acknowledge permanent deletion.' ],
-					'force'    => [ 'type' => 'boolean', 'default' => false, 'description' => 'Override a known positive reference, never permissions or a failed reference scan.' ],
-				],
-				'required'   => [ 'media_id', 'confirm' ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'media_id' => [ 'type' => 'integer', 'description' => 'Media attachment ID to permanently delete' ],
+				'confirm'  => [ 'type' => 'boolean', 'enum' => [ true ], 'description' => 'Must be exactly true to acknowledge permanent deletion.' ],
+				'force'    => [ 'type' => 'boolean', 'default' => false, 'description' => 'Override a known positive reference, never permissions or a failed reference scan.' ],
+			], [ 'media_id', 'confirm' ] ),
 			'execute_callback'    => function ( $input ) {
 				$error = self::delete_input_error( $input );
 				if ( null !== $error ) {
@@ -773,10 +713,7 @@ class Webmastery_MCP_Media {
 				return [ 'success' => true, 'data' => [ 'id' => $id, 'deleted' => true, 'in_use' => $in_use ] ];
 			},
 			'permission_callback' => self::attachment_permission( 'media_id', 'delete_post' ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => true, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::DESTRUCTIVE,
 		] );
 	}
 }

@@ -83,16 +83,12 @@ class Webmastery_MCP_Taxonomy {
 			'label'               => "List {$label}",
 			'description'         => "List WordPress {$label}, one page of up to per_page items at a time. To list all {$label}, request the next page until a page returns fewer than per_page items.",
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'default'    => [],
-				'properties' => [
-					'search'   => [ 'type' => 'string' ],
-					'per_page' => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 200, 'default' => 100 ],
-					'page'     => [ 'type' => 'integer', 'minimum' => 1, 'default' => 1 ],
-					'hide_empty' => [ 'type' => 'boolean', 'default' => false ],
-				],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::optional_input( [
+				'search'   => [ 'type' => 'string' ],
+				'per_page' => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 200, 'default' => 100 ],
+				'page'     => [ 'type' => 'integer', 'minimum' => 1, 'default' => 1 ],
+				'hide_empty' => [ 'type' => 'boolean', 'default' => false ],
+			] ),
 			'execute_callback'    => function ( $input ) use ( $taxonomy ) {
 				$number = Webmastery_MCP_Input::per_page( $input, 100, 200, null );
 				$skip   = Webmastery_MCP_Input::page( $input ) - 1;
@@ -118,16 +114,10 @@ class Webmastery_MCP_Taxonomy {
 					return Webmastery_MCP_Response::from_wp_error( $terms );
 				}
 
-				return [
-					'success' => true,
-					'data'    => array_values( array_map( [ self::class, 'normalize_term' ], $terms ) ),
-				];
+				return Webmastery_MCP_Response::ok( array_values( array_map( [ self::class, 'normalize_term' ], $terms ) ) );
 			},
 			'permission_callback' => Webmastery_MCP_Permissions::cap( 'read' ),
-			'meta' => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 	}
 
@@ -146,13 +136,9 @@ class Webmastery_MCP_Taxonomy {
 			'label'               => "Get {$label}",
 			'description'         => "Get a single WordPress {$label} by ID.",
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					"{$ability}_id" => [ 'type' => 'integer', 'description' => "{$label} term ID" ],
-				],
-				'required'   => [ "{$ability}_id" ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				"{$ability}_id" => [ 'type' => 'integer', 'description' => "{$label} term ID" ],
+			], [ "{$ability}_id" ] ),
 			'execute_callback'    => function ( $input ) use ( $taxonomy, $label, $ability ) {
 				$id   = absint( $input[ "{$ability}_id" ] );
 				$term = get_term( $id, $taxonomy );
@@ -164,10 +150,7 @@ class Webmastery_MCP_Taxonomy {
 				return [ 'success' => true, 'data' => self::normalize_term( $term ) ];
 			},
 			'permission_callback' => Webmastery_MCP_Permissions::cap( 'read' ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 	}
 
@@ -196,11 +179,7 @@ class Webmastery_MCP_Taxonomy {
 			'label'               => "Create {$label}",
 			'description'         => "Create a new WordPress {$label}.",
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => $props,
-				'required'   => [ 'name' ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( $props, [ 'name' ] ),
 			'execute_callback'    => function ( $input ) use ( $taxonomy ) {
 				$permission = self::check_write_permission( $taxonomy, 'edit' );
 				if ( is_wp_error( $permission ) ) {
@@ -232,10 +211,7 @@ class Webmastery_MCP_Taxonomy {
 			'permission_callback' => function () use ( $taxonomy ) {
 				return self::check_write_permission( $taxonomy, 'edit' );
 			},
-			'meta' => [
-				'annotations' => [ 'readonly' => false, 'destructive' => false, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::WRITE,
 		] );
 	}
 
@@ -265,11 +241,7 @@ class Webmastery_MCP_Taxonomy {
 			'label'               => "Update {$label}",
 			'description'         => "Update an existing WordPress {$label}.",
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => $props,
-				'required'   => [ "{$ability}_id" ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( $props, [ "{$ability}_id" ] ),
 			'execute_callback'    => function ( $input ) use ( $taxonomy, $label, $ability ) {
 				$id   = absint( $input[ "{$ability}_id" ] );
 				$term = get_term( $id, $taxonomy );
@@ -315,10 +287,7 @@ class Webmastery_MCP_Taxonomy {
 			'permission_callback' => function ( $input ) use ( $taxonomy, $ability ) {
 				return self::check_write_permission( $taxonomy, 'edit', absint( $input[ "{$ability}_id" ] ?? 0 ) );
 			},
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => false, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::WRITE,
 		] );
 	}
 
@@ -350,14 +319,10 @@ class Webmastery_MCP_Taxonomy {
 			'label'               => "Delete {$label}",
 			'description'         => "Permanently delete a WordPress {$label} by ID with confirm:true.",
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					"{$ability}_id" => [ 'type' => 'integer', 'description' => "{$label} term ID to delete" ],
-					'confirm'       => [ 'type' => 'boolean', 'enum' => [ true ], 'description' => 'Must be exactly true to acknowledge permanent deletion.' ],
-				],
-				'required'   => [ "{$ability}_id", 'confirm' ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				"{$ability}_id" => [ 'type' => 'integer', 'description' => "{$label} term ID to delete" ],
+				'confirm'       => [ 'type' => 'boolean', 'enum' => [ true ], 'description' => 'Must be exactly true to acknowledge permanent deletion.' ],
+			], [ "{$ability}_id", 'confirm' ] ),
 			'execute_callback'    => function ( $input ) use ( $taxonomy, $label, $ability ) {
 				$error = self::delete_input_error( $input );
 				if ( null !== $error ) {
@@ -390,10 +355,7 @@ class Webmastery_MCP_Taxonomy {
 			'permission_callback' => function ( $input ) use ( $taxonomy, $ability ) {
 				return self::check_write_permission( $taxonomy, 'delete', absint( $input[ "{$ability}_id" ] ?? 0 ) );
 			},
-			'meta' => [
-				'annotations' => [ 'readonly' => false, 'destructive' => true, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::DESTRUCTIVE,
 		] );
 	}
 }

@@ -50,10 +50,7 @@ class Webmastery_MCP_Backup_Status {
 			'category'            => 'webmastery-site-toolkit-for-mcp',
 			'execute_callback'    => [ self::class, 'execute' ],
 			'permission_callback' => [ self::class, 'permission' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 	}
 
@@ -77,49 +74,40 @@ class Webmastery_MCP_Backup_Status {
 		$plugins        = self::get_active_known_backup_plugins( $active_plugins );
 
 		if ( empty( $plugins ) ) {
-			return [
-				'success' => true,
-				'data'    => [
-					'backup_plugin_detected' => false,
-					'plugin_name'            => null,
-					'last_backup'            => null,
-					'schedule'               => null,
-					'warning'                => 'No known active WordPress backup plugin was detected. Configure and verify a reliable backup solution for this site.',
-					'active_known_plugins'   => [],
-				],
-			];
+			return \Webmastery_MCP_Response::ok( [
+				'backup_plugin_detected' => false,
+				'plugin_name'            => null,
+				'last_backup'            => null,
+				'schedule'               => null,
+				'warning'                => 'No known active WordPress backup plugin was detected. Configure and verify a reliable backup solution for this site.',
+				'active_known_plugins'   => [],
+			] );
 		}
 
 		$primary = $plugins[0];
 
 		if ( ! $primary['backup_verified'] ) {
-			return [
-				'success' => true,
-				'data'    => [
-					'backup_plugin_detected' => false,
-					'plugin_name'            => null,
-					'last_backup'            => null,
-					'schedule'               => null,
-					'warning'                => sprintf(
-						'A backup-capable plugin is active (%s), but backup configuration could not be verified. Confirm that backups are enabled and running, or configure a dedicated backup solution.',
-						implode( ', ', array_column( $plugins, 'name' ) )
-					),
-					'active_known_plugins'   => $plugins,
-				],
-			];
+			return \Webmastery_MCP_Response::ok( [
+				'backup_plugin_detected' => false,
+				'plugin_name'            => null,
+				'last_backup'            => null,
+				'schedule'               => null,
+				'warning'                => sprintf(
+					'A backup-capable plugin is active (%s), but backup configuration could not be verified. Confirm that backups are enabled and running, or configure a dedicated backup solution.',
+					implode( ', ', array_column( $plugins, 'name' ) )
+				),
+				'active_known_plugins'   => $plugins,
+			] );
 		}
 
-		return [
-			'success' => true,
-			'data'    => [
-				'backup_plugin_detected' => true,
-				'plugin_name'            => $primary['name'],
-				'last_backup'            => $primary['last_backup'],
-				'schedule'               => $primary['schedule'],
-				'warning'                => null,
-				'active_known_plugins'   => $plugins,
-			],
-		];
+		return \Webmastery_MCP_Response::ok( [
+			'backup_plugin_detected' => true,
+			'plugin_name'            => $primary['name'],
+			'last_backup'            => $primary['last_backup'],
+			'schedule'               => $primary['schedule'],
+			'warning'                => null,
+			'active_known_plugins'   => $plugins,
+		] );
 	}
 
 	/**

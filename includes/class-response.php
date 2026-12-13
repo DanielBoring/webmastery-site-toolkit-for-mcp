@@ -47,8 +47,10 @@ final class Webmastery_MCP_Response {
 	/**
 	 * Build a success envelope.
 	 *
+	 * @template T of array<mixed>
 	 * @param array<mixed> $data Response data.
-	 * @return array{success: true, data: array<mixed>}
+	 * @phpstan-param T $data
+	 * @return array{success: true, data: T}
 	 */
 	public static function ok( array $data ): array {
 		return [ 'success' => true, 'data' => $data ];

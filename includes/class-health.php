@@ -16,10 +16,7 @@ class Webmastery_MCP_Health {
 			'category'            => 'webmastery-site-toolkit-for-mcp',
 			'execute_callback'    => [ self::class, 'execute' ],
 			'permission_callback' => Webmastery_MCP_Permissions::admin(),
-			'meta' => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::VOLATILE_READ,
 		] );
 	}
 
@@ -102,20 +99,17 @@ class Webmastery_MCP_Health {
 			);
 		}
 
-		return [
-			'success' => true,
-			'data'    => [
-				'summary' => [
-					'critical'    => count( $results['critical'] ),
-					'recommended' => count( $results['recommended'] ),
-					'good'        => count( $results['good'] ),
-					'errors'      => count( $errors ),
-					'skipped'     => $skipped,
-				],
-				'results' => $results,
-				'errors'  => $errors,
+		return \Webmastery_MCP_Response::ok( [
+			'summary' => [
+				'critical'    => count( $results['critical'] ),
+				'recommended' => count( $results['recommended'] ),
+				'good'        => count( $results['good'] ),
+				'errors'      => count( $errors ),
+				'skipped'     => $skipped,
 			],
-		];
+			'results' => $results,
+			'errors'  => $errors,
+		] );
 	}
 
 	/**

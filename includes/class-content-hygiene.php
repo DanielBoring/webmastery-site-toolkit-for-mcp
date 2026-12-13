@@ -10,9 +10,38 @@ class Webmastery_MCP_Content_Hygiene {
 	 * @return void
 	 */
 	public static function register() {
-		self::register_list_orphaned_media();
-		self::register_list_posts_no_featured_image();
-		self::register_list_stuck_scheduled();
+		wp_register_ability( 'webmastery-site-toolkit-for-mcp/list-orphaned-media', [
+			'label'               => 'List Orphaned Media',
+			'description'         => 'List unattached media without known featured-image or literal URL/GUID references in a bounded candidate window. Follow next_page even for empty items; no exact totals.',
+			'category'            => 'webmastery-site-toolkit-for-mcp',
+			'input_schema'        => \Webmastery_MCP_Tool::optional_input( self::pagination_schema() ),
+			'execute_callback'    => [ self::class, 'execute_list_orphaned_media' ],
+			'permission_callback' => self::permission( 'upload_files' ),
+			'meta'                => \Webmastery_MCP_Tool::READ,
+		] );
+
+		$properties              = self::pagination_schema();
+		$properties['post_type'] = [ 'type' => 'string', 'enum' => [ 'post', 'page' ], 'default' => 'post' ];
+
+		wp_register_ability( 'webmastery-site-toolkit-for-mcp/list-posts-no-featured-image', [
+			'label'               => 'List Posts Without Featured Image',
+			'description'         => 'List published posts or pages that do not have a featured image assigned.',
+			'category'            => 'webmastery-site-toolkit-for-mcp',
+			'input_schema'        => \Webmastery_MCP_Tool::optional_input( $properties ),
+			'execute_callback'    => [ self::class, 'execute_list_posts_no_featured_image' ],
+			'permission_callback' => [ self::class, 'posts_no_featured_image_permission' ],
+			'meta'                => \Webmastery_MCP_Tool::READ,
+		] );
+
+		wp_register_ability( 'webmastery-site-toolkit-for-mcp/list-stuck-scheduled', [
+			'label'               => 'List Stuck Scheduled Posts',
+			'description'         => 'List scheduled posts whose scheduled publish time is already in the past.',
+			'category'            => 'webmastery-site-toolkit-for-mcp',
+			'input_schema'        => \Webmastery_MCP_Tool::optional_input( self::pagination_schema() ),
+			'execute_callback'    => [ self::class, 'execute_list_stuck_scheduled' ],
+			'permission_callback' => self::permission( 'edit_posts' ),
+			'meta'                => \Webmastery_MCP_Tool::READ,
+		] );
 	}
 
 	/**
@@ -26,27 +55,6 @@ class Webmastery_MCP_Content_Hygiene {
 			'per_page' => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => $default_per_page ],
 			'page'     => [ 'type' => 'integer', 'minimum' => 1, 'default' => 1 ],
 		];
-	}
-
-	/**
-	 * Requested page size.
-	 *
-	 * @param array<string, mixed> $input            Ability input.
-	 * @param int                  $default_per_page Default page size.
-	 * @return int
-	 */
-	private static function per_page( $input, $default_per_page = 20 ) {
-		return Webmastery_MCP_Input::per_page( $input, $default_per_page );
-	}
-
-	/**
-	 * Requested page number.
-	 *
-	 * @param array<string, mixed> $input Ability input.
-	 * @return int
-	 */
-	private static function page( $input ) {
-		return Webmastery_MCP_Input::page( $input );
 	}
 
 	/**
@@ -78,30 +86,6 @@ class Webmastery_MCP_Content_Hygiene {
 	}
 
 	/**
-	 * Register the list-orphaned-media ability.
-	 *
-	 * @return void
-	 */
-	private static function register_list_orphaned_media() {
-		wp_register_ability( 'webmastery-site-toolkit-for-mcp/list-orphaned-media', [
-			'label'               => 'List Orphaned Media',
-			'description'         => 'List unattached media without known featured-image or literal URL/GUID references in a bounded candidate window. Follow next_page even for empty items; no exact totals.',
-			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'default'    => [],
-				'properties' => self::pagination_schema(),
-			],
-			'execute_callback'    => [ self::class, 'execute_list_orphaned_media' ],
-			'permission_callback' => self::permission( 'upload_files' ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
-		] );
-	}
-
-	/**
 	 * List unattached media that nothing is known to reference.
 	 *
 	 * @param array<string, mixed> $input Ability input.
@@ -121,7 +105,7 @@ class Webmastery_MCP_Content_Hygiene {
 
 		$args = Webmastery_MCP_Post_Access::restrict_author( $args, 'edit_others_posts' );
 
-		$window = Webmastery_MCP_List_Query::window( $args, self::page( $input ), self::per_page( $input ) );
+		$window = Webmastery_MCP_List_Query::window( $args, Webmastery_MCP_Input::page( $input ), Webmastery_MCP_Input::per_page( $input ) );
 		if ( is_wp_error( $window ) ) {
 			return $window;
 		}
@@ -143,10 +127,7 @@ class Webmastery_MCP_Content_Hygiene {
 			}
 		}
 
-		return [
-			'success' => true,
-			'data'    => Webmastery_MCP_List_Query::result( $window, $items ),
-		];
+		return Webmastery_MCP_Response::ok( Webmastery_MCP_List_Query::result( $window, $items ) );
 	}
 
 	/**
@@ -275,33 +256,6 @@ class Webmastery_MCP_Content_Hygiene {
 	}
 
 	/**
-	 * Register the list-posts-no-featured-image ability.
-	 *
-	 * @return void
-	 */
-	private static function register_list_posts_no_featured_image() {
-		$properties              = self::pagination_schema();
-		$properties['post_type'] = [ 'type' => 'string', 'enum' => [ 'post', 'page' ], 'default' => 'post' ];
-
-		wp_register_ability( 'webmastery-site-toolkit-for-mcp/list-posts-no-featured-image', [
-			'label'               => 'List Posts Without Featured Image',
-			'description'         => 'List published posts or pages that do not have a featured image assigned.',
-			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'default'    => [],
-				'properties' => $properties,
-			],
-			'execute_callback'    => [ self::class, 'execute_list_posts_no_featured_image' ],
-			'permission_callback' => [ self::class, 'posts_no_featured_image_permission' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
-		] );
-	}
-
-	/**
 	 * List published posts or pages without a featured image.
 	 *
 	 * @param array<string, mixed> $input Ability input.
@@ -322,8 +276,8 @@ class Webmastery_MCP_Content_Hygiene {
 		$args = [
 			'post_type'      => $post_type,
 			'post_status'    => 'publish',
-			'posts_per_page' => self::per_page( $input ),
-			'paged'          => self::page( $input ),
+			'posts_per_page' => Webmastery_MCP_Input::per_page( $input ),
+			'paged'          => Webmastery_MCP_Input::page( $input ),
 			'orderby'        => [
 				'date' => 'DESC',
 				'ID'   => 'DESC',
@@ -346,14 +300,11 @@ class Webmastery_MCP_Content_Hygiene {
 		$query = new WP_Query( $args );
 		// phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 
-		return [
-			'success' => true,
-			'data'    => [
-				'items'       => array_values( array_map( [ self::class, 'normalize_post_summary' ], $query->posts ) ),
-				'total'       => (int) $query->found_posts,
-				'total_pages' => (int) $query->max_num_pages,
-			],
-		];
+		return Webmastery_MCP_Response::ok( [
+			'items'       => array_values( array_map( [ self::class, 'normalize_post_summary' ], $query->posts ) ),
+			'total'       => (int) $query->found_posts,
+			'total_pages' => (int) $query->max_num_pages,
+		] );
 	}
 
 	/**
@@ -375,30 +326,6 @@ class Webmastery_MCP_Content_Hygiene {
 	}
 
 	/**
-	 * Register the list-stuck-scheduled ability.
-	 *
-	 * @return void
-	 */
-	private static function register_list_stuck_scheduled() {
-		wp_register_ability( 'webmastery-site-toolkit-for-mcp/list-stuck-scheduled', [
-			'label'               => 'List Stuck Scheduled Posts',
-			'description'         => 'List scheduled posts whose scheduled publish time is already in the past.',
-			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'default'    => [],
-				'properties' => self::pagination_schema(),
-			],
-			'execute_callback'    => [ self::class, 'execute_list_stuck_scheduled' ],
-			'permission_callback' => self::permission( 'edit_posts' ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
-		] );
-	}
-
-	/**
 	 * List scheduled posts whose publish time has passed.
 	 *
 	 * @param array<string, mixed> $input Ability input.
@@ -408,8 +335,8 @@ class Webmastery_MCP_Content_Hygiene {
 		$args = [
 			'post_type'      => 'post',
 			'post_status'    => 'future',
-			'posts_per_page' => self::per_page( $input ),
-			'paged'          => self::page( $input ),
+			'posts_per_page' => Webmastery_MCP_Input::per_page( $input ),
+			'paged'          => Webmastery_MCP_Input::page( $input ),
 			'orderby'        => 'date',
 			'order'          => 'ASC',
 			'date_query'     => [
@@ -425,14 +352,11 @@ class Webmastery_MCP_Content_Hygiene {
 
 		$query = new WP_Query( $args );
 
-		return [
-			'success' => true,
-			'data'    => [
-				'items'       => array_values( array_map( [ self::class, 'normalize_stuck_scheduled_post' ], $query->posts ) ),
-				'total'       => (int) $query->found_posts,
-				'total_pages' => (int) $query->max_num_pages,
-			],
-		];
+		return Webmastery_MCP_Response::ok( [
+			'items'       => array_values( array_map( [ self::class, 'normalize_stuck_scheduled_post' ], $query->posts ) ),
+			'total'       => (int) $query->found_posts,
+			'total_pages' => (int) $query->max_num_pages,
+		] );
 	}
 
 	/**

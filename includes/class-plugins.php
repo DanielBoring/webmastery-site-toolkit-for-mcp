@@ -98,18 +98,16 @@ class Webmastery_MCP_Plugins {
 		}
 
 		$plugins = self::get_plugins();
+		$updates = $plugins ? self::get_update_plugins_transient() : null;
 		$items   = [];
 
 		foreach ( $plugins as $plugin => $plugin_data ) {
-			$items[] = self::normalize_plugin( $plugin, $plugin_data );
+			$items[] = self::normalize_plugin( $plugin, $plugin_data, $updates );
 		}
 
-		return [
-			'success' => true,
-			'data'    => [
-				'items' => $items,
-			],
-		];
+		return Webmastery_MCP_Response::ok( [
+			'items' => $items,
+		] );
 	}
 
 	/**
@@ -128,10 +126,16 @@ class Webmastery_MCP_Plugins {
 		$updates        = self::get_update_plugins_transient();
 		$items          = [];
 		$critical_items = [];
+		$inactive       = 0;
+		$available      = 0;
+		$abandoned      = 0;
 
 		foreach ( $plugins as $plugin => $plugin_data ) {
-			$item    = self::normalize_plugin_audit( $plugin, $plugin_data, $updates );
-			$items[] = $item;
+			$item       = self::normalize_plugin_audit( $plugin, $plugin_data, $updates );
+			$items[]    = $item;
+			$inactive  += (int) ! $item['active'];
+			$available += (int) $item['update_available'];
+			$abandoned += (int) $item['abandoned'];
 
 			if ( $item['critical_update'] ) {
 				$critical_items[] = [
@@ -144,38 +148,14 @@ class Webmastery_MCP_Plugins {
 			}
 		}
 
-		return [
-			'success' => true,
-			'data'    => [
-				'inactive_count'                => count(
-					array_filter(
-						$items,
-						static function ( $item ) {
-							return ! $item['active'];
-						}
-					)
-				),
-				'updates_available_count'       => count(
-					array_filter(
-						$items,
-						static function ( $item ) {
-							return $item['update_available'];
-						}
-					)
-				),
-				'potentially_abandoned_count'   => count(
-					array_filter(
-						$items,
-						static function ( $item ) {
-							return $item['abandoned'];
-						}
-					)
-				),
-				'critical_updates'              => $critical_items,
-				'deprecations'                  => self::plugin_audit_deprecations(),
-				'items'                         => $items,
-			],
-		];
+		return Webmastery_MCP_Response::ok( [
+			'inactive_count'              => $inactive,
+			'updates_available_count'     => $available,
+			'potentially_abandoned_count' => $abandoned,
+			'critical_updates'              => $critical_items,
+			'deprecations'                  => self::plugin_audit_deprecations(),
+			'items'                         => $items,
+		] );
 	}
 
 	/**
@@ -223,10 +203,7 @@ class Webmastery_MCP_Plugins {
 		$network_wide = ! empty( $input['network_wide'] );
 
 		if ( ( $network_wide && is_plugin_active_for_network( $plugin ) ) || ( ! $network_wide && is_plugin_active( $plugin ) ) ) {
-			return [
-				'success' => true,
-				'data'    => self::normalize_plugin( $plugin, $plugins[ $plugin ] ),
-			];
+			return Webmastery_MCP_Response::ok( self::normalize_plugin( $plugin, $plugins[ $plugin ] ) );
 		}
 
 		$result = activate_plugin( $plugin, '', $network_wide, false );
@@ -243,10 +220,7 @@ class Webmastery_MCP_Plugins {
 			);
 		}
 
-		return [
-			'success' => true,
-			'data'    => self::normalize_plugin( $plugin, $plugins[ $plugin ] ),
-		];
+		return Webmastery_MCP_Response::ok( self::normalize_plugin( $plugin, $plugins[ $plugin ] ) );
 	}
 
 	/**
@@ -293,10 +267,7 @@ class Webmastery_MCP_Plugins {
 		$is_active = $network_wide ? is_plugin_active_for_network( $plugin ) : is_plugin_active( $plugin );
 
 		if ( ! $is_active ) {
-			return [
-				'success' => true,
-				'data'    => self::normalize_plugin( $plugin, $plugins[ $plugin ] ),
-			];
+			return Webmastery_MCP_Response::ok( self::normalize_plugin( $plugin, $plugins[ $plugin ] ) );
 		}
 
 		deactivate_plugins( $plugin, false, $network_wide );
@@ -313,56 +284,32 @@ class Webmastery_MCP_Plugins {
 			);
 		}
 
-		return [
-			'success' => true,
-			'data'    => self::normalize_plugin( $plugin, $plugins[ $plugin ] ),
-		];
+		return Webmastery_MCP_Response::ok( self::normalize_plugin( $plugin, $plugins[ $plugin ] ) );
 	}
 
-	/**
-	 * Register the list-plugins ability.
-	 *
-	 * @return void
-	 */
-	private static function register_list() {
+	private static function register_list(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/list-plugins', [
 			'label'               => 'List Plugins',
 			'description'         => 'List installed WordPress plugins and their activation state.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
 			'execute_callback'    => [ self::class, 'list_plugins' ],
 			'permission_callback' => [ self::class, 'permission' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 	}
 
-	/**
-	 * Register the plugin-audit ability.
-	 *
-	 * @return void
-	 */
-	private static function register_audit() {
+	private static function register_audit(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/plugin-audit', [
 			'label'               => 'Plugin Audit',
 			'description'         => 'Audit installed WordPress plugins for inactive plugins, cached update availability, compatibility metadata, and potentially abandoned plugins.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
 			'execute_callback'    => [ self::class, 'plugin_audit' ],
 			'permission_callback' => [ self::class, 'permission' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 	}
 
-	/**
-	 * Register the activate-plugin ability.
-	 *
-	 * @return void
-	 */
-	private static function register_activate() {
+	private static function register_activate(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/activate-plugin', [
 			'label'               => 'Activate Plugin',
 			'description'         => 'Activate a WordPress plugin by canonical plugin basename.',
@@ -377,19 +324,11 @@ class Webmastery_MCP_Plugins {
 			],
 			'execute_callback'    => [ self::class, 'activate_plugin' ],
 			'permission_callback' => [ self::class, 'permission' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::IDEMPOTENT_WRITE,
 		] );
 	}
 
-	/**
-	 * Register the deactivate-plugin ability.
-	 *
-	 * @return void
-	 */
-	private static function register_deactivate() {
+	private static function register_deactivate(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/deactivate-plugin', [
 			'label'               => 'Deactivate Plugin',
 			'description'         => 'Deactivate a WordPress plugin by canonical plugin basename.',
@@ -405,10 +344,7 @@ class Webmastery_MCP_Plugins {
 			],
 			'execute_callback'    => [ self::class, 'deactivate_plugin' ],
 			'permission_callback' => [ self::class, 'permission' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => true, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::IDEMPOTENT_DESTRUCTIVE,
 		] );
 	}
 
@@ -523,10 +459,11 @@ class Webmastery_MCP_Plugins {
 	 *
 	 * @param string               $plugin      Plugin basename.
 	 * @param array<string, mixed> $plugin_data Plugin header data.
+	 * @param object|null          $updates     Update snapshot for a list, or null to refresh after a change.
 	 * @return PluginRecord
 	 */
-	private static function normalize_plugin( $plugin, $plugin_data ) {
-		$updates        = self::get_update_plugins_transient();
+	private static function normalize_plugin( $plugin, $plugin_data, $updates = null ) {
+		$updates      ??= self::get_update_plugins_transient();
 		$network_active = is_multisite() && is_plugin_active_for_network( $plugin );
 
 		return [
@@ -658,8 +595,12 @@ class Webmastery_MCP_Plugins {
 			return $version;
 		}
 
-		$headers = self::get_extra_plugin_headers( $plugin );
-		return self::sanitize_version_string( $headers['TestedUpTo'] );
+		$path = self::plugin_file_path( $plugin );
+		if ( ! file_exists( $path ) ) {
+			return null;
+		}
+		$headers = get_file_data( $path, [ 'TestedUpTo' => 'Tested up to' ], 'plugin' );
+		return isset( $headers['TestedUpTo'] ) ? self::sanitize_version_string( sanitize_text_field( $headers['TestedUpTo'] ) ) : null;
 	}
 
 	/**
@@ -749,33 +690,6 @@ class Webmastery_MCP_Plugins {
 		}
 
 		return null;
-	}
-
-	/**
-	 * Read extra headers from a plugin file.
-	 *
-	 * @param string $plugin Plugin basename.
-	 * @return array{TestedUpTo: string|null}
-	 */
-	private static function get_extra_plugin_headers( $plugin ) {
-		$path = self::plugin_file_path( $plugin );
-		if ( ! file_exists( $path ) ) {
-			return [
-				'TestedUpTo' => null,
-			];
-		}
-
-		$headers = get_file_data(
-			$path,
-			[
-				'TestedUpTo' => 'Tested up to',
-			],
-			'plugin'
-		);
-
-		return [
-			'TestedUpTo' => isset( $headers['TestedUpTo'] ) ? sanitize_text_field( $headers['TestedUpTo'] ) : null,
-		];
 	}
 
 	/**

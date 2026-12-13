@@ -16,23 +16,16 @@ class Webmastery_MCP_Database_Health {
 			'label'               => 'Database Health',
 			'description'         => 'Audit WordPress database bloat indicators including revisions, orphaned post meta, expired transients, autoloaded options, and table sizes.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'default'    => [],
-				'properties' => [
-					'include_table_names' => [
-						'type'        => 'boolean',
-						'default'     => false,
-						'description' => 'Deliberately send raw database table identifiers, including the configured prefix and plugin/custom names, to the model provider. Administrator diagnostics only; omitted or false uses private labels.',
-					],
+			'input_schema'        => \Webmastery_MCP_Tool::optional_input( [
+				'include_table_names' => [
+					'type'        => 'boolean',
+					'default'     => false,
+					'description' => 'Deliberately send raw database table identifiers, including the configured prefix and plugin/custom names, to the model provider. Administrator diagnostics only; omitted or false uses private labels.',
 				],
-			],
+			] ),
 			'execute_callback'    => [ self::class, 'execute' ],
 			'permission_callback' => [ self::class, 'permission' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 	}
 
@@ -86,16 +79,13 @@ class Webmastery_MCP_Database_Health {
 			return $table_sizes;
 		}
 
-		return [
-			'success' => true,
-			'data'    => [
-				'post_revisions'     => $revisions,
-				'orphaned_post_meta' => $orphaned_post_meta,
-				'expired_transients' => $expired_transients,
-				'autoloaded_options' => $autoloaded_options,
-				'table_sizes'        => $table_sizes,
-			],
-		];
+		return Webmastery_MCP_Response::ok( [
+			'post_revisions'     => $revisions,
+			'orphaned_post_meta' => $orphaned_post_meta,
+			'expired_transients' => $expired_transients,
+			'autoloaded_options' => $autoloaded_options,
+			'table_sizes'        => $table_sizes,
+		] );
 	}
 
 	/**

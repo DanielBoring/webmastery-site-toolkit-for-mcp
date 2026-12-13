@@ -48,62 +48,45 @@ class Webmastery_MCP_Menus {
 			'category'            => 'webmastery-site-toolkit-for-mcp',
 			'execute_callback'    => [ self::class, 'list_menus' ],
 			'permission_callback' => Webmastery_MCP_Permissions::cap( 'edit_theme_options' ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-menu', [
 			'label'               => 'Get Navigation Menu',
 			'description'         => 'Read-only classic navigation menu with its items in menu order, one page at a time: item ID, title, URL, type (custom, post_type, taxonomy, post_type_archive), linked object and object ID, parent item ID, position, target, title attribute, CSS classes, description, XFN and status. Items that link to a post the caller cannot read are returned with title and url null and restricted true.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'menu_id'  => [ 'type' => 'integer', 'minimum' => 1, 'description' => 'Navigation menu (nav_menu term) ID from list-menus.' ],
-					'per_page' => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 200, 'default' => 100 ],
-					'page'     => [ 'type' => 'integer', 'minimum' => 1, 'default' => 1 ],
-				],
-				'required'   => [ 'menu_id' ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'menu_id'  => [ 'type' => 'integer', 'minimum' => 1, 'description' => 'Navigation menu (nav_menu term) ID from list-menus.' ],
+				'per_page' => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 200, 'default' => 100 ],
+				'page'     => [ 'type' => 'integer', 'minimum' => 1, 'default' => 1 ],
+			], [ 'menu_id' ] ),
 			'execute_callback'    => [ self::class, 'get_menu' ],
 			'permission_callback' => Webmastery_MCP_Permissions::cap( 'edit_theme_options' ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/update-menu-item', [
 			'label'               => 'Update Navigation Menu Item',
 			'description'         => 'Update one existing classic navigation menu item: title, url (custom links only; http, https, mailto, tel, or a root-relative, query or #anchor reference), target ("" or "_blank"), attr_title, description, classes, position, or parent_item_id (another item of the same menu, or 0; cycles are rejected). Fields you do not send are kept. Returns the updated item plus previous values of the fields you sent. Does not create, delete or move items between menus, change the linked object, or assign menus to locations.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'menu_item_id'   => [ 'type' => 'integer', 'minimum' => 1, 'description' => 'Menu item ID from get-menu.' ],
-					'title'          => [ 'type' => 'string', 'maxLength' => self::TITLE_LIMIT, 'description' => 'Plain-text navigation label. Empty resets a page/category item to its linked object\'s title.' ],
-					'url'            => [ 'type' => 'string', 'maxLength' => self::URL_LIMIT, 'description' => 'Custom link items only.' ],
-					'target'         => [ 'type' => 'string', 'enum' => [ '', '_blank' ] ],
-					'attr_title'     => [ 'type' => 'string', 'maxLength' => self::TITLE_LIMIT ],
-					'description'    => [ 'type' => 'string', 'maxLength' => self::DESCRIPTION_LIMIT ],
-					'classes'        => [
-						'type'     => 'array',
-						'maxItems' => self::MAX_CLASSES,
-						'items'    => [ 'type' => 'string', 'maxLength' => self::CLASS_LIMIT ],
-					],
-					'position'       => [ 'type' => 'integer', 'minimum' => 1, 'description' => 'Stored menu order. Other items are not renumbered.' ],
-					'parent_item_id' => [ 'type' => 'integer', 'minimum' => 0, 'description' => 'Parent item in the same menu, or 0 for top level.' ],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'menu_item_id'   => [ 'type' => 'integer', 'minimum' => 1, 'description' => 'Menu item ID from get-menu.' ],
+				'title'          => [ 'type' => 'string', 'maxLength' => self::TITLE_LIMIT, 'description' => 'Plain-text navigation label. Empty resets a page/category item to its linked object\'s title.' ],
+				'url'            => [ 'type' => 'string', 'maxLength' => self::URL_LIMIT, 'description' => 'Custom link items only.' ],
+				'target'         => [ 'type' => 'string', 'enum' => [ '', '_blank' ] ],
+				'attr_title'     => [ 'type' => 'string', 'maxLength' => self::TITLE_LIMIT ],
+				'description'    => [ 'type' => 'string', 'maxLength' => self::DESCRIPTION_LIMIT ],
+				'classes'        => [
+					'type'     => 'array',
+					'maxItems' => self::MAX_CLASSES,
+					'items'    => [ 'type' => 'string', 'maxLength' => self::CLASS_LIMIT ],
 				],
-				'required'   => [ 'menu_item_id' ],
-			],
+				'position'       => [ 'type' => 'integer', 'minimum' => 1, 'description' => 'Stored menu order. Other items are not renumbered.' ],
+				'parent_item_id' => [ 'type' => 'integer', 'minimum' => 0, 'description' => 'Parent item in the same menu, or 0 for top level.' ],
+			], [ 'menu_item_id' ] ),
 			'execute_callback'    => [ self::class, 'update_menu_item' ],
 			'permission_callback' => Webmastery_MCP_Permissions::cap( 'edit_theme_options' ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::IDEMPOTENT_WRITE,
 		] );
 	}
 

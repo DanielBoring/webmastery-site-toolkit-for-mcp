@@ -180,6 +180,7 @@ function is_post_type_hierarchical( $type ): bool {
 	return in_array( $type, $GLOBALS['wstm_test_hierarchical_types'] ?? array(), true );
 }
 
+require_once dirname(__DIR__, 2) . '/includes/class-tool.php';
 require_once dirname(__DIR__, 2) . '/includes/class-post-parent.php';
 
 function wp_register_ability( $name, $args ) {

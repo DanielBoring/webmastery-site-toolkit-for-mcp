@@ -18,10 +18,7 @@ class Webmastery_MCP_Webmaster_Verification {
 				'category'            => 'webmastery-site-toolkit-for-mcp',
 				'execute_callback'    => [ self::class, 'execute' ],
 				'permission_callback' => [ self::class, 'permission' ],
-				'meta'                => [
-					'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => false ],
-					'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-				],
+				'meta'                => \Webmastery_MCP_Tool::VOLATILE_READ,
 			]
 		);
 	}
@@ -58,32 +55,29 @@ class Webmastery_MCP_Webmaster_Verification {
 		}
 		$summary = self::summarize( $checks );
 
-		return [
-			'success' => true,
-			'data'    => [
-				'home_url'    => $home_url,
-				'home_reached' => $public['home_reached'],
-				'summary'     => $summary,
-				'checks'      => $checks,
-				'google'      => array_merge( $google, [
-					'homepage_meta'        => $checks['google_homepage_meta'],
-					'account_verification' => $checks['account_verification'],
-				] ),
-				'bing'        => [
-					'homepage_meta'        => $checks['bing_homepage_meta'],
-					'site_auth_xml'        => $checks['bing_site_auth_xml'],
-					'account_verification' => $checks['account_verification'],
-				],
-				'dns_txt'     => $checks['dns_txt_verification'],
-				'robots_txt'  => $checks['robots_txt'],
-				'sitemap_reachability' => $checks['sitemap_reachability'],
-				'sitemaps'    => $checks['sitemap_reachability']['items'] ?? [],
-				'limitations' => [
-					'This ability checks public and WordPress-visible proof only.',
-					'It does not confirm ownership inside Google Search Console or Bing Webmaster Tools accounts.',
-				],
+		return \Webmastery_MCP_Response::ok( [
+			'home_url'    => $home_url,
+			'home_reached' => $public['home_reached'],
+			'summary'     => $summary,
+			'checks'      => $checks,
+			'google'      => array_merge( $google, [
+				'homepage_meta'        => $checks['google_homepage_meta'],
+				'account_verification' => $checks['account_verification'],
+			] ),
+			'bing'        => [
+				'homepage_meta'        => $checks['bing_homepage_meta'],
+				'site_auth_xml'        => $checks['bing_site_auth_xml'],
+				'account_verification' => $checks['account_verification'],
 			],
-		];
+			'dns_txt'     => $checks['dns_txt_verification'],
+			'robots_txt'  => $checks['robots_txt'],
+			'sitemap_reachability' => $checks['sitemap_reachability'],
+			'sitemaps'    => $checks['sitemap_reachability']['items'] ?? [],
+			'limitations' => [
+				'This ability checks public and WordPress-visible proof only.',
+				'It does not confirm ownership inside Google Search Console or Bing Webmaster Tools accounts.',
+			],
+		] );
 	}
 
 	/**
@@ -280,29 +274,21 @@ class Webmastery_MCP_Webmaster_Verification {
 			);
 		}
 
-		$txt_records = [];
+		$record_count   = 0;
+		$google_records = [];
+		$bing_records   = [];
 		foreach ( $records as $record ) {
-			if ( isset( $record['txt'] ) && is_string( $record['txt'] ) ) {
-				$txt_records[] = $record['txt'];
+			$txt = $record['txt'] ?? null;
+			if ( ! is_string( $txt ) ) {
+				continue;
+			}
+			++$record_count;
+			if ( str_starts_with( $txt, 'google-site-verification=' ) ) {
+				$google_records[] = $txt;
+			} elseif ( 0 === stripos( $txt, 'MS=ms' ) ) {
+				$bing_records[] = $txt;
 			}
 		}
-
-		$google_records = array_values(
-			array_filter(
-				$txt_records,
-				static function ( $record ) {
-					return str_starts_with( $record, 'google-site-verification=' );
-				}
-			)
-		);
-		$bing_records   = array_values(
-			array_filter(
-				$txt_records,
-				static function ( $record ) {
-					return 0 === stripos( $record, 'MS=ms' );
-				}
-			)
-		);
 
 		$has_verification_record = ! empty( $google_records ) || ! empty( $bing_records );
 
@@ -314,7 +300,7 @@ class Webmastery_MCP_Webmaster_Verification {
 			null,
 			[
 				'host'                  => $host,
-				'record_count'          => count( $txt_records ),
+				'record_count'          => $record_count,
 				'google_records'        => $google_records,
 				'bing_records'          => $bing_records,
 				'verification_detected' => $has_verification_record,
@@ -383,32 +369,23 @@ class Webmastery_MCP_Webmaster_Verification {
 			];
 		}
 
-		$items = [];
+		$items           = [];
+		$reachable_count = 0;
+		$has_unknown     = false;
 		foreach ( $sitemap_urls as $url ) {
-			$items[] = self::check_sitemap_url( $url );
+			$item    = self::check_sitemap_url( $url );
+			$items[] = $item;
+			if ( 'pass' === $item['status'] ) {
+				++$reachable_count;
+			} elseif ( 'unknown' === $item['status'] ) {
+				$has_unknown = true;
+			}
 		}
-
-		$reachable_count = count(
-			array_filter(
-				$items,
-				static function ( $item ) {
-					return 'pass' === $item['status'];
-				}
-			)
-		);
-		$unknown_count   = count(
-			array_filter(
-				$items,
-				static function ( $item ) {
-					return 'unknown' === $item['status'];
-				}
-			)
-		);
 
 		if ( $reachable_count > 0 ) {
 			$status  = 'pass';
 			$message = 'At least one declared sitemap is reachable.';
-		} elseif ( $unknown_count > 0 ) {
+		} elseif ( $has_unknown ) {
 			$status  = 'unknown';
 			$message = 'Declared sitemap reachability could not be fully checked.';
 		} else {

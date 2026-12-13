@@ -39,25 +39,16 @@ final class Webmastery_MCP_Post_Revisions {
 		], [ 'author_name', 'title', 'content', 'excerpt' ] );
 	}
 
-	/**
-	 * Register the list-revisions ability.
-	 *
-	 * @return void
-	 */
-	private static function register_list_revisions() {
+	private static function register_list_revisions(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/list-revisions', [
 			'label'               => 'List Revisions',
 			'description'         => 'List saved revisions for a WordPress post or page. Summary omits content; use fields full for stored revision content.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'post_id'  => [ 'type' => 'integer', 'description' => 'Post or page ID whose revisions should be listed.' ],
-					'per_page' => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20 ],
-					'fields'   => Webmastery_MCP_List_Query::fields_schema(),
-				],
-				'required'   => [ 'post_id' ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'post_id'  => [ 'type' => 'integer', 'description' => 'Post or page ID whose revisions should be listed.' ],
+				'per_page' => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20 ],
+				'fields'   => Webmastery_MCP_List_Query::fields_schema(),
+			], [ 'post_id' ] ),
 			'execute_callback'    => function ( $input ) {
 				$post_id = absint( $input['post_id'] ?? 0 );
 				$post    = get_post( $post_id );
@@ -82,43 +73,28 @@ final class Webmastery_MCP_Post_Revisions {
 					]
 				);
 
-				return [
-					'success' => true,
-					'data'    => [
-						'post_id'   => $post_id,
-						'type'      => $post->post_type,
-						'revisions' => array_values( array_map(
-							static fn( $revision ) => Webmastery_MCP_List_Query::project( $revision, $input['fields'] ?? 'summary' ),
-							array_filter( array_map( [ self::class, 'normalize_revision' ], $revisions ) )
-						) ),
-					],
-				];
+				return Webmastery_MCP_Response::ok( [
+					'post_id'   => $post_id,
+					'type'      => $post->post_type,
+					'revisions' => array_values( array_map(
+						static fn( $revision ) => Webmastery_MCP_List_Query::project( $revision, $input['fields'] ?? 'summary' ),
+						array_filter( array_map( [ self::class, 'normalize_revision' ], $revisions ) )
+					) ),
+				] );
 			},
 			'permission_callback' => Webmastery_MCP_Post_Access::revision_target_permission( 'post_id' ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 	}
 
-	/**
-	 * Register the restore-revision ability.
-	 *
-	 * @return void
-	 */
-	private static function register_restore_revision() {
+	private static function register_restore_revision(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/restore-revision', [
 			'label'               => 'Restore Revision',
 			'description'         => 'Restore a WordPress post or page to a specific saved revision.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'revision_id' => [ 'type' => 'integer', 'description' => 'Revision ID to restore.' ],
-				],
-				'required'   => [ 'revision_id' ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'revision_id' => [ 'type' => 'integer', 'description' => 'Revision ID to restore.' ],
+			], [ 'revision_id' ] ),
 			'execute_callback'    => function ( $input ) {
 				$revision_id = absint( $input['revision_id'] ?? 0 );
 				$revision    = get_post( $revision_id );
@@ -146,19 +122,13 @@ final class Webmastery_MCP_Post_Revisions {
 					return Webmastery_MCP_Response::legacy_error( 'restore_revision_failed', 'Failed to restore revision.' );
 				}
 
-				return [
-					'success' => true,
-					'data'    => [
-						'revision' => self::normalize_revision( $revision_id ),
-						'post'     => Webmastery_MCP_Posts::normalize( $post_id ),
-					],
-				];
+				return Webmastery_MCP_Response::ok( [
+					'revision' => self::normalize_revision( $revision_id ),
+					'post'     => Webmastery_MCP_Posts::normalize( $post_id ),
+				] );
 			},
 			'permission_callback' => Webmastery_MCP_Post_Access::revision_target_permission( 'revision_id' ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => false, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::WRITE,
 		] );
 	}
 }

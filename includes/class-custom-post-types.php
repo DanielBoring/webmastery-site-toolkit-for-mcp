@@ -431,12 +431,7 @@ class Webmastery_MCP_Custom_Post_Types {
 		return $args;
 	}
 
-	/**
-	 * Register the list-post-types ability.
-	 *
-	 * @return void
-	 */
-	private static function register_list_post_types() {
+	private static function register_list_post_types(): void {
 		wp_register_ability(
 			self::NAMESPACE . '/list-post-types',
 			[
@@ -459,19 +454,13 @@ class Webmastery_MCP_Custom_Post_Types {
 						$items[] = self::normalize_post_type( $post_type_object, $bases[ $post_type ] );
 					}
 
-					return [
-						'success' => true,
-						'data'    => [
-							'items' => $items,
-							'total' => count( $items ),
-						],
-					];
+					return Webmastery_MCP_Response::ok( [
+						'items' => $items,
+						'total' => count( $items ),
+					] );
 				},
 				'permission_callback' => Webmastery_MCP_Permissions::cap( 'read' ),
-				'meta'                => [
-					'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-					'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-				],
+				'meta'                => \Webmastery_MCP_Tool::READ,
 			]
 		);
 	}
@@ -497,20 +486,7 @@ class Webmastery_MCP_Custom_Post_Types {
 				'label'               => "List {$post_type_object->label}",
 				'description'         => "List {$post_type_object->label} in bounded candidate windows. Follow next_page even for empty items; no exact totals. Summary omits content; fields full includes it.",
 				'category'            => self::NAMESPACE,
-				'input_schema'        => [
-					'type'       => 'object',
-					'default'    => [],
-					'properties' => [
-						'status'   => [ 'type' => 'string', 'enum' => [ 'publish', 'draft', 'pending', 'private', 'trash', 'any' ], 'default' => 'any' ],
-						'search'   => [ 'type' => 'string' ],
-						'per_page' => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20 ],
-						'page'     => [ 'type' => 'integer', 'minimum' => 1, 'default' => 1 ],
-						'author'   => [ 'type' => 'integer' ],
-						'orderby'  => [ 'type' => 'string', 'enum' => [ 'date', 'title', 'modified', 'id' ], 'default' => 'date' ],
-						'order'    => [ 'type' => 'string', 'enum' => [ 'ASC', 'DESC' ], 'default' => 'DESC' ],
-						'fields'   => Webmastery_MCP_List_Query::fields_schema(),
-					],
-				],
+				'input_schema'        => Webmastery_MCP_List_Query::posts_schema(),
 				'execute_callback'    => function ( $input ) use ( $post_type_object, $post_type_name ) {
 					$args = Webmastery_MCP_Post_Access::list_args( $input, $post_type_name, self::cap( $post_type_object, 'edit_others_posts' ) );
 
@@ -520,16 +496,10 @@ class Webmastery_MCP_Custom_Post_Types {
 						return Webmastery_MCP_Response::from_wp_error( $data );
 					}
 
-					return [
-						'success' => true,
-						'data'    => $data,
-					];
+					return Webmastery_MCP_Response::ok( $data );
 				},
 				'permission_callback' => self::permission( $post_type_object, 'edit_posts' ),
-				'meta'                => [
-					'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-					'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-				],
+				'meta'                => \Webmastery_MCP_Tool::READ,
 			]
 		);
 
@@ -539,13 +509,9 @@ class Webmastery_MCP_Custom_Post_Types {
 				'label'               => "Get {$label}",
 				'description'         => "Get one {$label} custom post type item by ID.",
 				'category'            => self::NAMESPACE,
-				'input_schema'        => [
-					'type'       => 'object',
-					'properties' => [
-						'id' => [ 'type' => 'integer', 'description' => "{$label} item ID." ],
-					],
-					'required'   => [ 'id' ],
-				],
+				'input_schema'        => \Webmastery_MCP_Tool::input( [
+					'id' => [ 'type' => 'integer', 'description' => "{$label} item ID." ],
+				], [ 'id' ] ),
 				'execute_callback'    => function ( $input ) use ( $post_type_object, $post_type_name ) {
 					$id   = absint( $input['id'] ?? 0 );
 					$post = get_post( $id );
@@ -560,10 +526,7 @@ class Webmastery_MCP_Custom_Post_Types {
 					return [ 'success' => true, 'data' => self::normalize_post( $post ) ];
 				},
 				'permission_callback' => self::object_permission( $post_type_object, 'read_post' ),
-				'meta'                => [
-					'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-					'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-				],
+				'meta'                => \Webmastery_MCP_Tool::READ,
 			]
 		);
 
@@ -632,10 +595,7 @@ class Webmastery_MCP_Custom_Post_Types {
 					return [ 'success' => true, 'data' => $data ];
 				},
 				'permission_callback' => self::create_permission( $post_type_object ),
-				'meta'                => [
-					'annotations' => [ 'readonly' => false, 'destructive' => false, 'idempotent' => false ],
-					'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-				],
+				'meta'                => \Webmastery_MCP_Tool::WRITE,
 			]
 		);
 
@@ -714,10 +674,7 @@ class Webmastery_MCP_Custom_Post_Types {
 					return [ 'success' => true, 'data' => $data ];
 				},
 				'permission_callback' => self::object_permission( $post_type_object, 'edit_post' ),
-				'meta'                => [
-					'annotations' => [ 'readonly' => false, 'destructive' => false, 'idempotent' => false ],
-					'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-				],
+				'meta'                => \Webmastery_MCP_Tool::WRITE,
 			]
 		);
 
@@ -727,13 +684,9 @@ class Webmastery_MCP_Custom_Post_Types {
 				'label'               => "Delete {$label}",
 				'description'         => "Move a {$label} custom post type item to trash. Refuses to delete when site trash is disabled.",
 				'category'            => self::NAMESPACE,
-				'input_schema'        => [
-					'type'       => 'object',
-					'properties' => [
-						'id' => [ 'type' => 'integer', 'description' => "{$label} item ID to trash." ],
-					],
-					'required'   => [ 'id' ],
-				],
+				'input_schema'        => \Webmastery_MCP_Tool::input( [
+					'id' => [ 'type' => 'integer', 'description' => "{$label} item ID to trash." ],
+				], [ 'id' ] ),
 				'execute_callback'    => function ( $input ) use ( $post_type_object, $post_type_name ) {
 					$id   = absint( $input['id'] ?? 0 );
 					$post = get_post( $id );
@@ -758,10 +711,7 @@ class Webmastery_MCP_Custom_Post_Types {
 					return [ 'success' => true, 'data' => [ 'id' => $id, 'status' => 'trash' ] ];
 				},
 				'permission_callback' => self::object_permission( $post_type_object, 'delete_post' ),
-				'meta'                => [
-					'annotations' => [ 'readonly' => false, 'destructive' => true, 'idempotent' => false ],
-					'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-				],
+				'meta'                => \Webmastery_MCP_Tool::DESTRUCTIVE,
 			]
 		);
 	}

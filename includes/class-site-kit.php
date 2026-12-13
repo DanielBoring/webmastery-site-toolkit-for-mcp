@@ -5,7 +5,6 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Google Site Kit status, modules, permissions and PageSpeed abilities.
  *
- * @phpstan-type AbilityMeta array{annotations: array{readonly: bool, destructive: bool, idempotent: bool}, mcp: array{public: bool, type: string}}
  * @phpstan-type PluginStatus array{installed: bool, active: bool, version: string|null}
  * @phpstan-type SiteKitRoute array{endpoint: array<string, mixed>, url_params: array<string, string>}
  * @phpstan-type ModuleRecord array{slug: string, name: string, available: true, active: bool, connected: bool, shareable: bool, dependencies: list<string>, dependants: list<string>}
@@ -31,106 +30,54 @@ class Webmastery_MCP_Site_Kit {
 	 * @return void
 	 */
 	public static function register() {
-		self::register_status();
-		self::register_modules();
-		self::register_permissions();
-		self::register_pagespeed();
-	}
-
-	/**
-	 * Register the get-site-kit-status ability.
-	 *
-	 * @return void
-	 */
-	private static function register_status() {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-site-kit-status', [
 			'label'               => 'Google Site Kit: Status',
 			'description'         => 'Inspect Google Site Kit availability, version, site connection, setup, and current-user authentication status.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
 			'execute_callback'    => [ self::class, 'execute_status' ],
 			'permission_callback' => [ self::class, 'permission_status' ],
-			'meta'                => self::readonly_meta(),
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
-	}
 
-	/**
-	 * Register the list-site-kit-modules ability.
-	 *
-	 * @return void
-	 */
-	private static function register_modules() {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/list-site-kit-modules', [
 			'label'               => 'Google Site Kit: Modules',
 			'description'         => 'List Google Site Kit modules with safe availability, activation, connection, sharing, and dependency states.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
 			'execute_callback'    => [ self::class, 'execute_modules' ],
 			'permission_callback' => [ self::class, 'permission_modules' ],
-			'meta'                => self::readonly_meta(),
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
-	}
 
-	/**
-	 * Register the get-site-kit-permissions ability.
-	 *
-	 * @return void
-	 */
-	private static function register_permissions() {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-site-kit-permissions', [
 			'label'               => 'Google Site Kit: Permissions',
 			'description'         => 'Return the current user\'s effective Google Site Kit permission matrix, including module dashboard sharing.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
 			'execute_callback'    => [ self::class, 'execute_permissions' ],
 			'permission_callback' => [ self::class, 'permission_permissions' ],
-			'meta'                => self::readonly_meta(),
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
-	}
 
-	/**
-	 * Register the get-site-kit-pagespeed ability.
-	 *
-	 * @return void
-	 */
-	private static function register_pagespeed() {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-site-kit-pagespeed', [
 			'label'               => 'Google Site Kit: PageSpeed',
 			'description'         => 'Fetch a safe PageSpeed Insights summary through Google Site Kit for a URL on the current site.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'default'    => [],
-				'properties' => [
-					'url'      => [
-						'type'        => 'string',
-						'format'      => 'uri',
-						'description' => 'Same-site URL to analyze. Defaults to the site home URL.',
-					],
-					'strategy' => [
-						'type'        => 'string',
-						'enum'        => [ 'mobile', 'desktop' ],
-						'default'     => 'mobile',
-						'description' => 'PageSpeed device strategy. Defaults to mobile.',
-					],
+			'input_schema'        => \Webmastery_MCP_Tool::optional_input( [
+				'url'      => [
+					'type'        => 'string',
+					'format'      => 'uri',
+					'description' => 'Same-site URL to analyze. Defaults to the site home URL.',
 				],
-			],
+				'strategy' => [
+					'type'        => 'string',
+					'enum'        => [ 'mobile', 'desktop' ],
+					'default'     => 'mobile',
+					'description' => 'PageSpeed device strategy. Defaults to mobile.',
+				],
+			] ),
 			'execute_callback'    => [ self::class, 'execute_pagespeed' ],
 			'permission_callback' => [ self::class, 'permission_pagespeed' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::VOLATILE_READ,
 		] );
-	}
-
-	/**
-	 * Ability meta shared by the read-only, idempotent Site Kit abilities.
-	 *
-	 * @return AbilityMeta
-	 */
-	private static function readonly_meta() {
-		return [
-			'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-			'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-		];
 	}
 
 	/**
@@ -215,18 +162,15 @@ class Webmastery_MCP_Site_Kit {
 	public static function execute_status() {
 		$plugin = self::plugin_status();
 		if ( ! $plugin['active'] ) {
-			return [
-				'success' => true,
-				'data'    => [
-					'plugin'         => $plugin,
-					'connection'     => null,
-					'authentication' => null,
-					'compatibility'  => [
-						'status' => 'unavailable',
-						'note'   => 'Google Site Kit must be active to inspect connection and authentication status.',
-					],
+			return Webmastery_MCP_Response::ok( [
+				'plugin'         => $plugin,
+				'connection'     => null,
+				'authentication' => null,
+				'compatibility'  => [
+					'status' => 'unavailable',
+					'note'   => 'Google Site Kit must be active to inspect connection and authentication status.',
 				],
-			];
+			] );
 		}
 
 		$connection = self::dispatch_route( self::REST_ROOT . '/core/site/data/connection' );
@@ -239,24 +183,21 @@ class Webmastery_MCP_Site_Kit {
 			return $authentication;
 		}
 
-		return [
-			'success' => true,
-			'data'    => [
-				'plugin'         => $plugin,
-				'connection'     => [
-					'connected'       => (bool) ( $connection['connected'] ?? false ),
-					'setup_completed' => (bool) ( $connection['setupCompleted'] ?? false ),
-				],
-				'authentication' => [
-					'authenticated'          => (bool) ( $authentication['authenticated'] ?? false ),
-					'needs_reauthentication' => (bool) ( $authentication['needsReauthentication'] ?? false ),
-				],
-				'compatibility'  => [
-					'status' => 'supported',
-					'note'   => 'Uses Google Site Kit internal REST routes as a compatibility adapter.',
-				],
+		return Webmastery_MCP_Response::ok( [
+			'plugin'         => $plugin,
+			'connection'     => [
+				'connected'       => (bool) ( $connection['connected'] ?? false ),
+				'setup_completed' => (bool) ( $connection['setupCompleted'] ?? false ),
 			],
-		];
+			'authentication' => [
+				'authenticated'          => (bool) ( $authentication['authenticated'] ?? false ),
+				'needs_reauthentication' => (bool) ( $authentication['needsReauthentication'] ?? false ),
+			],
+			'compatibility'  => [
+				'status' => 'supported',
+				'note'   => 'Uses Google Site Kit internal REST routes as a compatibility adapter.',
+			],
+		] );
 	}
 
 	/**
@@ -277,13 +218,10 @@ class Webmastery_MCP_Site_Kit {
 
 		$items = self::normalize_modules( $modules );
 
-		return [
-			'success' => true,
-			'data'    => [
-				'items' => $items,
-				'total' => count( $items ),
-			],
-		];
+		return Webmastery_MCP_Response::ok( [
+			'items' => $items,
+			'total' => count( $items ),
+		] );
 	}
 
 	/**
@@ -307,10 +245,7 @@ class Webmastery_MCP_Site_Kit {
 			return $permissions;
 		}
 
-		return [
-			'success' => true,
-			'data'    => self::normalize_permissions( $permissions ),
-		];
+		return Webmastery_MCP_Response::ok( self::normalize_permissions( $permissions ) );
 	}
 
 	/**
@@ -363,10 +298,7 @@ class Webmastery_MCP_Site_Kit {
 			return $result;
 		}
 
-		return [
-			'success' => true,
-			'data'    => self::normalize_pagespeed( $result, $validated ),
-		];
+		return Webmastery_MCP_Response::ok( self::normalize_pagespeed( $result, $validated ) );
 	}
 
 	/**

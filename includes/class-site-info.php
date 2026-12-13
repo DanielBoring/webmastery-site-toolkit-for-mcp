@@ -10,9 +10,32 @@ class Webmastery_MCP_Site_Info {
 	 * @return void
 	 */
 	public static function register() {
-		self::register_site_info();
-		self::register_user_info();
-		self::register_environment_info();
+		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-site-info', [
+			'label'               => 'Get Site Info',
+			'description'         => 'Get stable, non-sensitive WordPress site details for MCP workflows.',
+			'category'            => 'webmastery-site-toolkit-for-mcp',
+			'execute_callback'    => [ self::class, 'get_site_info' ],
+			'permission_callback' => [ self::class, 'permission' ],
+			'meta'                => \Webmastery_MCP_Tool::READ,
+		] );
+
+		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-user-info', [
+			'label'               => 'Get Current User Info',
+			'description'         => 'Get stable profile and capability summary details for the authenticated WordPress user.',
+			'category'            => 'webmastery-site-toolkit-for-mcp',
+			'execute_callback'    => [ self::class, 'get_user_info' ],
+			'permission_callback' => [ self::class, 'permission' ],
+			'meta'                => \Webmastery_MCP_Tool::READ,
+		] );
+
+		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-environment-info', [
+			'label'               => 'Get Environment Info',
+			'description'         => 'Get administrative WordPress runtime details without filesystem paths or secrets.',
+			'category'            => 'webmastery-site-toolkit-for-mcp',
+			'execute_callback'    => [ self::class, 'get_environment_info' ],
+			'permission_callback' => [ self::class, 'admin_permission' ],
+			'meta'                => \Webmastery_MCP_Tool::READ,
+		] );
 	}
 
 	/**
@@ -41,22 +64,19 @@ class Webmastery_MCP_Site_Info {
 	public static function get_site_info() {
 		$theme = wp_get_theme();
 
-		return [
-			'success' => true,
-			'data'    => [
-				'blog_name'           => get_bloginfo( 'name' ),
-				'tagline'             => get_bloginfo( 'description' ),
-				'site_url'            => site_url(),
-				'home_url'            => home_url(),
-				'language'            => get_bloginfo( 'language' ),
-				'active_theme'        => [
-					'name' => $theme->get( 'Name' ),
-				],
-				'timezone'            => self::get_timezone(),
-				'is_multisite'        => is_multisite(),
-				'permalink_structure' => (string) get_option( 'permalink_structure', '' ),
+		return \Webmastery_MCP_Response::ok( [
+			'blog_name'           => get_bloginfo( 'name' ),
+			'tagline'             => get_bloginfo( 'description' ),
+			'site_url'            => site_url(),
+			'home_url'            => home_url(),
+			'language'            => get_bloginfo( 'language' ),
+			'active_theme'        => [
+				'name' => $theme->get( 'Name' ),
 			],
-		];
+			'timezone'            => self::get_timezone(),
+			'is_multisite'        => is_multisite(),
+			'permalink_structure' => (string) get_option( 'permalink_structure', '' ),
+		] );
 	}
 
 	/**
@@ -67,17 +87,14 @@ class Webmastery_MCP_Site_Info {
 	public static function get_user_info() {
 		$user = wp_get_current_user();
 
-		return [
-			'success' => true,
-			'data'    => [
-				'id'           => (int) $user->ID,
-				'login'        => $user->user_login,
-				'display_name' => $user->display_name,
-				'email'        => $user->user_email,
-				'roles'        => array_values( array_map( 'strval', (array) $user->roles ) ),
-				'capabilities' => self::get_capability_summary(),
-			],
-		];
+		return \Webmastery_MCP_Response::ok( [
+			'id'           => (int) $user->ID,
+			'login'        => $user->user_login,
+			'display_name' => $user->display_name,
+			'email'        => $user->user_email,
+			'roles'        => array_values( array_map( 'strval', (array) $user->roles ) ),
+			'capabilities' => self::get_capability_summary(),
+		] );
 	}
 
 	/**
@@ -90,76 +107,16 @@ class Webmastery_MCP_Site_Info {
 
 		$theme = wp_get_theme();
 
-		return [
-			'success' => true,
-			'data'    => [
-				'php_version'         => PHP_VERSION,
-				'mysql_version'       => (string) $wpdb->db_version(),
-				'wordpress_version'   => get_bloginfo( 'version' ),
-				'active_theme'        => [
-					'name'    => $theme->get( 'Name' ),
-					'version' => $theme->get( 'Version' ),
-				],
-				'wp_environment_type' => wp_get_environment_type(),
-				'locale'              => get_locale(),
+		return \Webmastery_MCP_Response::ok( [
+			'php_version'         => PHP_VERSION,
+			'mysql_version'       => (string) $wpdb->db_version(),
+			'wordpress_version'   => get_bloginfo( 'version' ),
+			'active_theme'        => [
+				'name'    => $theme->get( 'Name' ),
+				'version' => $theme->get( 'Version' ),
 			],
-		];
-	}
-
-	/**
-	 * Register the get-site-info ability.
-	 *
-	 * @return void
-	 */
-	private static function register_site_info() {
-		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-site-info', [
-			'label'               => 'Get Site Info',
-			'description'         => 'Get stable, non-sensitive WordPress site details for MCP workflows.',
-			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'execute_callback'    => [ self::class, 'get_site_info' ],
-			'permission_callback' => [ self::class, 'permission' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
-		] );
-	}
-
-	/**
-	 * Register the get-user-info ability.
-	 *
-	 * @return void
-	 */
-	private static function register_user_info() {
-		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-user-info', [
-			'label'               => 'Get Current User Info',
-			'description'         => 'Get stable profile and capability summary details for the authenticated WordPress user.',
-			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'execute_callback'    => [ self::class, 'get_user_info' ],
-			'permission_callback' => [ self::class, 'permission' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
-		] );
-	}
-
-	/**
-	 * Register the get-environment-info ability.
-	 *
-	 * @return void
-	 */
-	private static function register_environment_info() {
-		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-environment-info', [
-			'label'               => 'Get Environment Info',
-			'description'         => 'Get administrative WordPress runtime details without filesystem paths or secrets.',
-			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'execute_callback'    => [ self::class, 'get_environment_info' ],
-			'permission_callback' => [ self::class, 'admin_permission' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'wp_environment_type' => wp_get_environment_type(),
+			'locale'              => get_locale(),
 		] );
 	}
 

@@ -16,12 +16,81 @@ class Webmastery_MCP_SEO {
 	 * @return void
 	 */
 	public static function register() {
-		self::register_analyze_post();
-		self::register_site_overview();
-		self::register_yoast_metadata();
-		self::register_seopress_metadata();
-		self::register_rankmath_metadata();
-		self::register_aioseo_metadata();
+		wp_register_ability( 'webmastery-site-toolkit-for-mcp/seo-analyze-post', [
+			'label'               => 'SEO: Analyze Post',
+			'description'         => 'Analyze a post or page for SEO best practices and return findings.',
+			'category'            => 'webmastery-site-toolkit-for-mcp',
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'post_id' => [ 'type' => 'integer', 'description' => 'Post or page ID to analyze' ],
+			], [ 'post_id' ] ),
+			'execute_callback'    => [ self::class, 'execute_analyze_post' ],
+			'permission_callback' => [ self::class, 'permission_analyze_post' ],
+			'meta'                => \Webmastery_MCP_Tool::READ,
+		] );
+
+		wp_register_ability( 'webmastery-site-toolkit-for-mcp/seo-site-overview', [
+			'label'               => 'SEO: Site Overview',
+			'description'         => 'Inspect sitemap and robots.txt, plus authorized metadata observations from at most 100 published posts/pages in ID order. Missing-field counts describe only that sample, not the whole site.',
+			'category'            => 'webmastery-site-toolkit-for-mcp',
+			'execute_callback'    => [ self::class, 'execute_site_overview' ],
+			'permission_callback' => function () {
+				return self::permission_site_overview();
+			},
+			'meta'                => \Webmastery_MCP_Tool::VOLATILE_READ,
+		] );
+
+		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-yoast-metadata', [
+			'label'               => 'SEO: Yoast Metadata',
+			'description'         => 'Inspect Yoast SEO metadata for a post or page, omitting fields without effective key permission. Opaque generated head output and URL-only inspection are unsupported.',
+			'category'            => 'webmastery-site-toolkit-for-mcp',
+			'input_schema'        => [
+				'type'       => 'object',
+				'properties' => [
+					'post_id' => [ 'type' => 'integer', 'description' => 'Optional post or page ID to inspect.' ],
+					'url'     => [ 'type' => 'string', 'description' => 'Legacy URL target; URL-only requests return unsupported. Use post_id for authorized metadata inspection.' ],
+				],
+			],
+			'execute_callback'    => [ self::class, 'execute_yoast_metadata' ],
+			'permission_callback' => [ self::class, 'permission_yoast_metadata' ],
+			'meta'                => \Webmastery_MCP_Tool::READ,
+		] );
+
+		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-seopress-metadata', [
+			'label'               => 'SEO: SEOPress Metadata',
+			'description'         => 'Inspect SEOPress metadata for a post or page, omitting fields without effective key permission and reporting unavailable_fields.',
+			'category'            => 'webmastery-site-toolkit-for-mcp',
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'post_id' => [ 'type' => 'integer', 'description' => 'Post or page ID to inspect.' ],
+			], [ 'post_id' ] ),
+			'execute_callback'    => [ self::class, 'execute_seopress_metadata' ],
+			'permission_callback' => [ self::class, 'permission_seopress_metadata' ],
+			'meta'                => \Webmastery_MCP_Tool::READ,
+		] );
+
+		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-rankmath-metadata', [
+			'label'               => 'SEO: Rank Math Metadata',
+			'description'         => 'Inspect Rank Math metadata for a post or page, omitting fields without effective key permission and reporting unavailable_fields.',
+			'category'            => 'webmastery-site-toolkit-for-mcp',
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'post_id' => [ 'type' => 'integer', 'description' => 'Post or page ID to inspect.' ],
+			], [ 'post_id' ] ),
+			'execute_callback'    => [ self::class, 'execute_rankmath_metadata' ],
+			'permission_callback' => [ self::class, 'permission_rankmath_metadata' ],
+			'meta'                => \Webmastery_MCP_Tool::READ,
+		] );
+
+		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-aioseo-metadata', [
+			'label'               => 'SEO: All in One SEO Metadata',
+			'description'         => 'Inspect All in One SEO metadata for a post or page from its own per-post record. Requires edit_post on the post; allowlisted fields only.',
+			'category'            => 'webmastery-site-toolkit-for-mcp',
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'post_id' => [ 'type' => 'integer', 'description' => 'Post or page ID to inspect.' ],
+			], [ 'post_id' ] ),
+			'execute_callback'    => [ self::class, 'execute_aioseo_metadata' ],
+			'permission_callback' => [ self::class, 'permission_aioseo_metadata' ],
+			'meta'                => \Webmastery_MCP_Tool::READ,
+		] );
+
 		self::register_score_ability( 'get-seo-scores', 'SEO Scores', '_yoast_wpseo_linkdex', 'Yoast SEO analysis scores.' );
 		self::register_score_ability( 'get-readability-scores', 'Readability Scores', '_yoast_wpseo_content_score', 'Yoast readability analysis scores.' );
 	}
@@ -43,32 +112,6 @@ class Webmastery_MCP_SEO {
 			return Webmastery_MCP_Response::local_error( 'forbidden', 'Requires edit_post capability for this post.' );
 		}
 		return true;
-	}
-
-	/**
-	 * Register the seo-analyze-post ability.
-	 *
-	 * @return void
-	 */
-	private static function register_analyze_post() {
-		wp_register_ability( 'webmastery-site-toolkit-for-mcp/seo-analyze-post', [
-			'label'               => 'SEO: Analyze Post',
-			'description'         => 'Analyze a post or page for SEO best practices and return findings.',
-			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'post_id' => [ 'type' => 'integer', 'description' => 'Post or page ID to analyze' ],
-				],
-				'required'   => [ 'post_id' ],
-			],
-			'execute_callback'    => [ self::class, 'execute_analyze_post' ],
-			'permission_callback' => [ self::class, 'permission_analyze_post' ],
-			'meta' => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
-		] );
 	}
 
 	/**
@@ -185,10 +228,9 @@ class Webmastery_MCP_SEO {
 		}
 
 		// Link counts
-		$internal_links         = self::count_links( $content, home_url() );
-		$external_links         = self::count_links( $content, home_url(), true );
-		$data['internal_links'] = $internal_links;
-		$data['external_links'] = $external_links;
+		[ $internal_links, $external_links ] = self::count_links( $content, home_url() );
+		$data['internal_links']              = $internal_links;
+		$data['external_links']              = $external_links;
 
 		if ( 0 === $internal_links ) {
 			$issues[] = [ 'check' => 'internal_links', 'severity' => 'info', 'message' => 'No internal links found. Internal links help with crawlability.' ];
@@ -263,149 +305,28 @@ class Webmastery_MCP_SEO {
 	}
 
 	/**
-	 * Count internal or external links in the content.
+	 * Count both types in one pass, skipping non-web references.
 	 *
-	 * @param string $content  Post content.
-	 * @param string $home     Site home URL.
-	 * @param bool   $external Count external links instead of internal ones.
-	 * @return int
+	 * @param string $content Post content.
+	 * @param string $home    Site home URL.
+	 * @return array{int, int} Internal and external counts.
 	 */
-	private static function count_links( $content, $home, $external = false ) {
+	private static function count_links( $content, $home ) {
 		$home_host = Webmastery_MCP_Links::normalize_host( (string) wp_parse_url( $home, PHP_URL_HOST ) );
-		$count     = 0;
+		$internal  = 0;
+		$external  = 0;
 		foreach ( Webmastery_MCP_Links::anchors( $content ) as $anchor ) {
-			// SEO site membership compares hosts, not URL prefixes, schemes or ports.
 			$link = Webmastery_MCP_Links::classify( $anchor['href'], $home_host );
-			if ( null !== $link && ( $external ? ! $link['internal'] : $link['internal'] ) ) {
-				++$count;
+			if ( null === $link ) {
+				continue;
+			}
+			if ( $link['internal'] ) {
+				++$internal;
+			} else {
+				++$external;
 			}
 		}
-		return $count;
-	}
-
-	/**
-	 * Register the seo-site-overview ability.
-	 *
-	 * @return void
-	 */
-	private static function register_site_overview() {
-		wp_register_ability( 'webmastery-site-toolkit-for-mcp/seo-site-overview', [
-			'label'               => 'SEO: Site Overview',
-			'description'         => 'Inspect sitemap and robots.txt, plus authorized metadata observations from at most 100 published posts/pages in ID order. Missing-field counts describe only that sample, not the whole site.',
-			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'execute_callback'    => [ self::class, 'execute_site_overview' ],
-			'permission_callback' => function () {
-				return self::permission_site_overview();
-			},
-			'meta' => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
-		] );
-	}
-
-	/**
-	 * Register the get-yoast-metadata ability.
-	 *
-	 * @return void
-	 */
-	private static function register_yoast_metadata() {
-		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-yoast-metadata', [
-			'label'               => 'SEO: Yoast Metadata',
-			'description'         => 'Inspect Yoast SEO metadata for a post or page, omitting fields without effective key permission. Opaque generated head output and URL-only inspection are unsupported.',
-			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'post_id' => [ 'type' => 'integer', 'description' => 'Optional post or page ID to inspect.' ],
-					'url'     => [ 'type' => 'string', 'description' => 'Legacy URL target; URL-only requests return unsupported. Use post_id for authorized metadata inspection.' ],
-				],
-			],
-			'execute_callback'    => [ self::class, 'execute_yoast_metadata' ],
-			'permission_callback' => [ self::class, 'permission_yoast_metadata' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
-		] );
-	}
-
-	/**
-	 * Register the get-seopress-metadata ability.
-	 *
-	 * @return void
-	 */
-	private static function register_seopress_metadata() {
-		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-seopress-metadata', [
-			'label'               => 'SEO: SEOPress Metadata',
-			'description'         => 'Inspect SEOPress metadata for a post or page, omitting fields without effective key permission and reporting unavailable_fields.',
-			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'post_id' => [ 'type' => 'integer', 'description' => 'Post or page ID to inspect.' ],
-				],
-				'required'   => [ 'post_id' ],
-			],
-			'execute_callback'    => [ self::class, 'execute_seopress_metadata' ],
-			'permission_callback' => [ self::class, 'permission_seopress_metadata' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
-		] );
-	}
-
-	/**
-	 * Register the get-rankmath-metadata ability.
-	 *
-	 * @return void
-	 */
-	private static function register_rankmath_metadata() {
-		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-rankmath-metadata', [
-			'label'               => 'SEO: Rank Math Metadata',
-			'description'         => 'Inspect Rank Math metadata for a post or page, omitting fields without effective key permission and reporting unavailable_fields.',
-			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'post_id' => [ 'type' => 'integer', 'description' => 'Post or page ID to inspect.' ],
-				],
-				'required'   => [ 'post_id' ],
-			],
-			'execute_callback'    => [ self::class, 'execute_rankmath_metadata' ],
-			'permission_callback' => [ self::class, 'permission_rankmath_metadata' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
-		] );
-	}
-
-	/**
-	 * Register the get-aioseo-metadata ability.
-	 *
-	 * @return void
-	 */
-	private static function register_aioseo_metadata() {
-		wp_register_ability( 'webmastery-site-toolkit-for-mcp/get-aioseo-metadata', [
-			'label'               => 'SEO: All in One SEO Metadata',
-			'description'         => 'Inspect All in One SEO metadata for a post or page from its own per-post record. Requires edit_post on the post; allowlisted fields only.',
-			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'post_id' => [ 'type' => 'integer', 'description' => 'Post or page ID to inspect.' ],
-				],
-				'required'   => [ 'post_id' ],
-			],
-			'execute_callback'    => [ self::class, 'execute_aioseo_metadata' ],
-			'permission_callback' => [ self::class, 'permission_aioseo_metadata' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
-		] );
+		return [ $internal, $external ];
 	}
 
 	/**
@@ -417,15 +338,7 @@ class Webmastery_MCP_SEO {
 	public static function permission_yoast_metadata( $input = [] ) {
 		$id = absint( $input['post_id'] ?? 0 );
 		if ( $id ) {
-			$post = get_post( $id );
-			if ( ! $post || ! in_array( $post->post_type, [ 'post', 'page' ], true ) ) {
-				return Webmastery_MCP_Response::local_error( 'not_found', 'Post or page not found.' );
-			}
-			if ( ! current_user_can( 'edit_post', $id ) ) {
-				return Webmastery_MCP_Response::local_error( 'forbidden', 'Requires edit_post capability for this post or page.' );
-			}
-
-			return true;
+			return self::metadata_permission( $id );
 		}
 
 		if ( ! empty( $input['url'] ) ) {
@@ -523,60 +436,13 @@ class Webmastery_MCP_SEO {
 		}
 
 		if ( ! self::is_yoast_active() ) {
-			return [
-				'success' => true,
-				'data'    => [
-					'yoast_active' => false,
-					'note'         => 'Yoast SEO is not active, so Yoast metadata and head output are not available.',
-				],
-			];
+			return Webmastery_MCP_Response::ok( [
+				'yoast_active' => false,
+				'note'         => 'Yoast SEO is not active, so Yoast metadata and head output are not available.',
+			] );
 		}
 
-		$post = get_post( $id );
-		if ( ! $post || ! in_array( $post->post_type, [ 'post', 'page' ], true ) ) {
-			return Webmastery_MCP_Response::legacy_error( 'not_found', 'Post or page not found.' );
-		}
-		if ( ! current_user_can( 'edit_post', $id ) ) {
-			return Webmastery_MCP_Response::legacy_error( 'forbidden', 'You do not have permission to inspect Yoast metadata for this post or page.' );
-		}
-
-		$meta     = [];
-		$raw_meta = [];
-		$read     = self::read_metadata_fields( $id, self::yoast_post_meta_keys() );
-		foreach ( self::yoast_post_meta_keys() as $field => $meta_key ) {
-			if ( ! array_key_exists( $field, $read['values'] ) ) {
-				continue;
-			}
-			$value              = $read['values'][ $field ];
-			$meta[ $field ]     = self::normalize_yoast_meta_value( $field, $value );
-			$raw_meta[ $field ] = [
-				'key'   => $meta_key,
-				'value' => $value,
-			];
-		}
-
-		return [
-			'success' => true,
-			'data'    => Webmastery_MCP_Untrusted::mark( [
-				'yoast_active'   => true,
-				'post_id'        => $id,
-				'post_type'      => $post->post_type,
-				'title'          => $post->post_title,
-				'url'            => get_permalink( $id ),
-				'metadata'       => $meta,
-				'raw_meta'       => $raw_meta,
-				'unavailable_fields' => $read['unavailable_fields'],
-				'generated_head' => [
-					'available' => false,
-					'error' => Webmastery_MCP_Response::error(
-						'unsupported',
-						'Opaque generated head output cannot enforce per-key authorization.',
-						[],
-						'key_authorization_unavailable'
-					)['error'],
-				],
-			], [ 'title', 'url', 'metadata', 'raw_meta' ] ),
-		];
+		return self::raw_metadata( $id, 'yoast', 'Yoast', self::yoast_post_meta_keys() );
 	}
 
 	/**
@@ -586,7 +452,16 @@ class Webmastery_MCP_SEO {
 	 * @return true|\WP_Error True when allowed, or an error describing why not.
 	 */
 	public static function permission_seopress_metadata( $input = [] ) {
-		$id   = absint( $input['post_id'] ?? 0 );
+		return self::metadata_permission( absint( $input['post_id'] ?? 0 ) );
+	}
+
+	/**
+	 * Require access to the post or page before checking provider availability.
+	 *
+	 * @param int $id Post or page ID.
+	 * @return true|WP_Error
+	 */
+	private static function metadata_permission( int $id ): bool|WP_Error {
 		$post = get_post( $id );
 
 		if ( ! $post || ! in_array( $post->post_type, [ 'post', 'page' ], true ) ) {
@@ -613,51 +488,65 @@ class Webmastery_MCP_SEO {
 		$id = absint( $input['post_id'] ?? 0 );
 
 		if ( ! self::is_seopress_active() ) {
-			return [
-				'success' => true,
-				'data'    => [
-					'seopress_active' => false,
-					'note'            => 'SEOPress is not active, so SEOPress metadata is not available.',
-				],
-			];
+			return Webmastery_MCP_Response::ok( [
+				'seopress_active' => false,
+				'note'            => 'SEOPress is not active, so SEOPress metadata is not available.',
+			] );
 		}
 
+		return self::raw_metadata( $id, 'seopress', 'SEOPress', self::seopress_post_meta_keys() );
+	}
+
+	/**
+	 * Yoast and SEOPress expose raw values alongside normalized, authorized fields.
+	 *
+	 * @param int                   $id       Post ID.
+	 * @param string                $provider Provider slug.
+	 * @param string                $label    Provider name.
+	 * @param array<string, string> $keys     Meta keys by field.
+	 * @return array<string, mixed>
+	 */
+	private static function raw_metadata( int $id, string $provider, string $label, array $keys ): array {
 		$post = get_post( $id );
 		if ( ! $post || ! in_array( $post->post_type, [ 'post', 'page' ], true ) ) {
 			return Webmastery_MCP_Response::legacy_error( 'not_found', 'Post or page not found.' );
 		}
 		if ( ! current_user_can( 'edit_post', $id ) ) {
-			return Webmastery_MCP_Response::legacy_error( 'forbidden', 'You do not have permission to inspect SEOPress metadata for this post or page.' );
+			return Webmastery_MCP_Response::legacy_error( 'forbidden', "You do not have permission to inspect {$label} metadata for this post or page." );
 		}
 
+		$read     = self::read_metadata_fields( $id, $keys );
 		$meta     = [];
 		$raw_meta = [];
-		$read     = self::read_metadata_fields( $id, self::seopress_post_meta_keys() );
-		foreach ( self::seopress_post_meta_keys() as $field => $meta_key ) {
-			if ( ! array_key_exists( $field, $read['values'] ) ) {
-				continue;
-			}
-			$value              = $read['values'][ $field ];
-			$meta[ $field ]     = self::normalize_seopress_meta_value( $field, $value );
-			$raw_meta[ $field ] = [
-				'key'   => $meta_key,
-				'value' => $value,
-			];
+		foreach ( $read['values'] as $field => $value ) {
+			$meta[ $field ]     = 'yoast' === $provider
+				? self::normalize_yoast_meta_value( $field, $value )
+				: self::normalize_seopress_meta_value( $field, $value );
+			$raw_meta[ $field ] = [ 'key' => $keys[ $field ], 'value' => $value ];
 		}
 
-		return [
-			'success' => true,
-			'data'    => Webmastery_MCP_Untrusted::mark( [
-				'seopress_active' => true,
-				'post_id'         => $id,
-				'post_type'       => $post->post_type,
-				'title'           => $post->post_title,
-				'url'             => get_permalink( $id ),
-				'metadata'        => $meta,
-				'raw_meta'        => $raw_meta,
-				'unavailable_fields' => $read['unavailable_fields'],
-			], [ 'title', 'url', 'metadata', 'raw_meta' ] ),
+		$data = [
+			$provider . '_active' => true,
+			'post_id'             => $id,
+			'post_type'           => $post->post_type,
+			'title'               => $post->post_title,
+			'url'                 => get_permalink( $id ),
+			'metadata'            => $meta,
+			'raw_meta'            => $raw_meta,
+			'unavailable_fields'  => $read['unavailable_fields'],
 		];
+		if ( 'yoast' === $provider ) {
+			$data['generated_head'] = [
+				'available' => false,
+				'error'     => Webmastery_MCP_Response::error(
+					'unsupported',
+					'Opaque generated head output cannot enforce per-key authorization.',
+					[],
+					'key_authorization_unavailable'
+				)['error'],
+			];
+		}
+		return Webmastery_MCP_Response::ok( Webmastery_MCP_Untrusted::mark( $data, [ 'title', 'url', 'metadata', 'raw_meta' ] ) );
 	}
 
 	/**
@@ -667,7 +556,7 @@ class Webmastery_MCP_SEO {
 	 * @return true|\WP_Error True when allowed, or an error describing why not.
 	 */
 	public static function permission_rankmath_metadata( $input = [] ) {
-		return self::permission_seopress_metadata( $input );
+		return self::metadata_permission( absint( $input['post_id'] ?? 0 ) );
 	}
 
 	/**
@@ -677,7 +566,7 @@ class Webmastery_MCP_SEO {
 	 * @return true|\WP_Error True when allowed, or an error describing why not.
 	 */
 	public static function permission_aioseo_metadata( $input = [] ) {
-		return self::permission_seopress_metadata( $input );
+		return self::metadata_permission( absint( $input['post_id'] ?? 0 ) );
 	}
 
 	/**
@@ -694,13 +583,10 @@ class Webmastery_MCP_SEO {
 		$id = absint( $input['post_id'] ?? 0 );
 
 		if ( ! self::is_rankmath_active() ) {
-			return [
-				'success' => true,
-				'data'    => [
-					'rankmath_active' => false,
-					'note'            => 'Rank Math is not active, so Rank Math metadata is not available.',
-				],
-			];
+			return Webmastery_MCP_Response::ok( [
+				'rankmath_active' => false,
+				'note'            => 'Rank Math is not active, so Rank Math metadata is not available.',
+			] );
 		}
 
 		$post = get_post( $id );
@@ -726,18 +612,15 @@ class Webmastery_MCP_SEO {
 			}
 		}
 
-		return [
-			'success' => true,
-			'data'    => Webmastery_MCP_Untrusted::mark( [
-				'rankmath_active'    => true,
-				'post_id'            => $id,
-				'post_type'          => $post->post_type,
-				'title'              => $post->post_title,
-				'url'                => get_permalink( $id ),
-				'metadata'           => $meta,
-				'unavailable_fields' => $read['unavailable_fields'],
-			], [ 'title', 'url', 'metadata' ] ),
-		];
+		return Webmastery_MCP_Response::ok( Webmastery_MCP_Untrusted::mark( [
+			'rankmath_active'    => true,
+			'post_id'            => $id,
+			'post_type'          => $post->post_type,
+			'title'              => $post->post_title,
+			'url'                => get_permalink( $id ),
+			'metadata'           => $meta,
+			'unavailable_fields' => $read['unavailable_fields'],
+		], [ 'title', 'url', 'metadata' ] ) );
 	}
 
 	/**
@@ -783,13 +666,10 @@ class Webmastery_MCP_SEO {
 		$id = absint( $input['post_id'] ?? 0 );
 
 		if ( ! self::is_aioseo_active() ) {
-			return [
-				'success' => true,
-				'data'    => [
-					'aioseo_active' => false,
-					'note'          => 'All in One SEO is not active, so All in One SEO metadata is not available.',
-				],
-			];
+			return Webmastery_MCP_Response::ok( [
+				'aioseo_active' => false,
+				'note'          => 'All in One SEO is not active, so All in One SEO metadata is not available.',
+			] );
 		}
 
 		$post = get_post( $id );
@@ -818,20 +698,17 @@ class Webmastery_MCP_SEO {
 			}
 		}
 
-		return [
-			'success' => true,
-			'data'    => Webmastery_MCP_Untrusted::mark( [
-				'aioseo_active'      => true,
-				'post_id'            => $id,
-				'post_type'          => $post->post_type,
-				'title'              => $post->post_title,
-				'url'                => get_permalink( $id ),
-				'record_found'       => [] !== $row,
-				'metadata'           => self::normalize_aioseo_row( $row ),
-				// Only schema gaps: AIOSEO's own table is outside WordPress's per-key meta capability model.
-				'unavailable_fields' => $unavailable,
-			], [ 'title', 'url', 'metadata' ] ),
-		];
+		return Webmastery_MCP_Response::ok( Webmastery_MCP_Untrusted::mark( [
+			'aioseo_active'      => true,
+			'post_id'            => $id,
+			'post_type'          => $post->post_type,
+			'title'              => $post->post_title,
+			'url'                => get_permalink( $id ),
+			'record_found'       => [] !== $row,
+			'metadata'           => self::normalize_aioseo_row( $row ),
+			// Only schema gaps: AIOSEO's own table is outside WordPress's per-key meta capability model.
+			'unavailable_fields' => $unavailable,
+		], [ 'title', 'url', 'metadata' ] ) );
 	}
 
 	// Response field => AIOSEO columns it is derived from (any one present makes it available).
@@ -1052,10 +929,7 @@ class Webmastery_MCP_SEO {
 				return self::execute_score_list( $input, $meta_key );
 			},
 			'permission_callback' => [ self::class, 'permission_score_list' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 	}
 
@@ -1090,17 +964,14 @@ class Webmastery_MCP_SEO {
 		$per_page = min( max( 1, (int) ( $input['per_page'] ?? 10 ) ), 100 );
 		$page     = max( 1, (int) ( $input['page'] ?? 1 ) );
 		if ( ! self::is_yoast_active() ) {
-			return [
-				'success' => true,
-				'data'    => [
-					'items'        => [],
-					'page'         => $page,
-					'per_page'     => $per_page,
-					'next_page'    => null,
-					'yoast_active' => false,
-					'note'         => 'Yoast SEO is not active, so no Yoast scores are available.',
-				],
-			];
+			return Webmastery_MCP_Response::ok( [
+				'items'        => [],
+				'page'         => $page,
+				'per_page'     => $per_page,
+				'next_page'    => null,
+				'yoast_active' => false,
+				'note'         => 'Yoast SEO is not active, so no Yoast scores are available.',
+			] );
 		}
 
 		$post_type = $input['post_type'] ?? [ 'post', 'page' ];
@@ -1167,10 +1038,7 @@ class Webmastery_MCP_SEO {
 		$data['yoast_active']    = true;
 		$data['seopress_active'] = self::is_seopress_active();
 
-		return [
-			'success' => true,
-			'data'    => $data,
-		];
+		return Webmastery_MCP_Response::ok( $data );
 	}
 
 	/**

@@ -22,21 +22,14 @@ class Webmastery_MCP_Cron {
 			'label'               => 'Get Cron Status',
 			'description'         => 'Read-only WP-Cron inspection: cron configuration constants, a summary of scheduled events (total, overdue, oldest overdue, seconds to the next event) and a paged list of scheduled event occurrences with hook, next run, schedule, interval and argument count. An event is overdue when it is more than 60 seconds past due. Event argument values are never returned. Nothing is run, rescheduled or written. At most 5000 events are inspected (summary.truncated reports a cut-off).',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'default'    => [],
-				'properties' => [
-					'per_page'     => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 50 ],
-					'page'         => [ 'type' => 'integer', 'minimum' => 1, 'default' => 1 ],
-					'overdue_only' => [ 'type' => 'boolean', 'default' => false ],
-				],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::optional_input( [
+				'per_page'     => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 50 ],
+				'page'         => [ 'type' => 'integer', 'minimum' => 1, 'default' => 1 ],
+				'overdue_only' => [ 'type' => 'boolean', 'default' => false ],
+			] ),
 			'execute_callback'    => [ self::class, 'execute' ],
 			'permission_callback' => Webmastery_MCP_Permissions::cap( 'manage_options' ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 	}
 

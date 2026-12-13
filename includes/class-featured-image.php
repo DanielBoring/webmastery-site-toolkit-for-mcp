@@ -14,25 +14,16 @@ final class Webmastery_MCP_Featured_Image {
 		self::register_remove_featured_image();
 	}
 
-	/**
-	 * Register the set-featured-image ability.
-	 *
-	 * @return void
-	 */
-	private static function register_set_featured_image() {
+	private static function register_set_featured_image(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/set-featured-image', [
 			'label'               => 'Set Featured Image',
 			'description'         => 'Set the featured image for a WordPress post or page by attachment ID.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'post_id'         => [ 'type' => 'integer', 'description' => 'Post or page ID' ],
-					'attachment_id'   => [ 'type' => 'integer', 'description' => 'Image attachment ID to use as the featured image' ],
-					'response_format' => self::response_format_schema(),
-				],
-				'required'   => [ 'post_id', 'attachment_id' ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'post_id'         => [ 'type' => 'integer', 'description' => 'Post or page ID' ],
+				'attachment_id'   => [ 'type' => 'integer', 'description' => 'Image attachment ID to use as the featured image' ],
+				'response_format' => self::response_format_schema(),
+			], [ 'post_id', 'attachment_id' ] ),
 			'execute_callback'    => function ( $input ) {
 				$post = Webmastery_MCP_Post_Access::get_featured_image_target( $input );
 
@@ -61,31 +52,19 @@ final class Webmastery_MCP_Featured_Image {
 				return self::response( (int) $post->ID, $format, $previous_id );
 			},
 			'permission_callback' => Webmastery_MCP_Post_Access::featured_image_permission(),
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::IDEMPOTENT_WRITE,
 		] );
 	}
 
-	/**
-	 * Register the remove-featured-image ability.
-	 *
-	 * @return void
-	 */
-	private static function register_remove_featured_image() {
+	private static function register_remove_featured_image(): void {
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/remove-featured-image', [
 			'label'               => 'Remove Featured Image',
 			'description'         => 'Remove the featured image from a WordPress post or page.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'post_id'         => [ 'type' => 'integer', 'description' => 'Post or page ID' ],
-					'response_format' => self::response_format_schema(),
-				],
-				'required'   => [ 'post_id' ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'post_id'         => [ 'type' => 'integer', 'description' => 'Post or page ID' ],
+				'response_format' => self::response_format_schema(),
+			], [ 'post_id' ] ),
 			'execute_callback'    => function ( $input ) {
 				$post = Webmastery_MCP_Post_Access::get_featured_image_target( $input );
 
@@ -100,10 +79,7 @@ final class Webmastery_MCP_Featured_Image {
 				return self::response( (int) $post->ID, $format, $previous_id );
 			},
 			'permission_callback' => Webmastery_MCP_Post_Access::featured_image_permission(),
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => true, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::IDEMPOTENT_DESTRUCTIVE,
 		] );
 	}
 

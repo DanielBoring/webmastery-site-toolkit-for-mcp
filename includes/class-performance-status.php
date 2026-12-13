@@ -33,10 +33,7 @@ class Webmastery_MCP_Performance_Status {
 			'category'            => 'webmastery-site-toolkit-for-mcp',
 			'execute_callback'    => [ self::class, 'execute' ],
 			'permission_callback' => [ self::class, 'permission' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 	}
 
@@ -56,17 +53,14 @@ class Webmastery_MCP_Performance_Status {
 	 * @return array<string, mixed>
 	 */
 	public static function execute( $input = [] ) {
-		return [
-			'success' => true,
-			'data'    => [
-				'object_cache'        => self::get_object_cache_status(),
-				'page_cache'          => self::get_page_cache_status(),
-				'memory'              => self::get_memory_status(),
-				'post_revisions'      => self::get_post_revisions_status(),
-				'autosave'            => self::get_autosave_status(),
-				'concatenate_scripts' => self::get_concatenate_scripts_status(),
-			],
-		];
+		return \Webmastery_MCP_Response::ok( [
+			'object_cache'        => self::get_object_cache_status(),
+			'page_cache'          => self::get_page_cache_status(),
+			'memory'              => self::get_memory_status(),
+			'post_revisions'      => self::get_post_revisions_status(),
+			'autosave'            => self::get_autosave_status(),
+			'concatenate_scripts' => self::get_concatenate_scripts_status(),
+		] );
 	}
 
 	/**

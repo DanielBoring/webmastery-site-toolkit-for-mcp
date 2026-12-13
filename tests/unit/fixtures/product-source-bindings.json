@@ -4,32 +4,32 @@
         "3533576287304860d89a45a70997a1bb04f64f07"
     ],
     "includes/class-response.php": [
-        "1fa3247b9b4cec8d82442a9183b3f8562982a63c38de645fbd93032ee263a2d4",
-        "52743283b09e9f986eed329e873938b07e9bea95"
+        "d3a8665167c092e9b88e231b0e40b9693bbab9851b25f1ad7b6e8b1e29120112",
+        "ef0aa5ff2c7b2c7e250c60629c7d2b47422e32f0"
     ],
     "includes/class-ability.php": [
         "96d0db20c36d4822a5824b8805e2a5b3ffaf1eaaec90737bbcc4ffe6659171f9",
         "31fcd3640715116dc793cf221884cd1f99ac00cf"
     ],
     "includes/class-taxonomy.php": [
-        "6d45a582a70dd7b6b72b1ecb6bb80a75a0f1434837bbcd99e218a0f2df17c4cd",
-        "edd3bc08d6266ec94f11e2373f968e00080f98eb"
+        "995e42febca5b40bfe44b114dbe2c2afabf85b65176a0a06640252adedb4c0a8",
+        "39f85d803124f37975b24cd1e7fefbdf12af8502"
     ],
     "includes/class-comments.php": [
-        "1127bd057c1ce12ecf3bd0ca490b0526d875e94feea83ad34d06ab16bc3685d2",
-        "58a39718986040508bad93aa4fe35ff11db6e89e"
+        "c405feabcf1c793f9e1793bbcbdfa68d2543f92071bb5e36c4e8c51932e89415",
+        "e3791a42928bcc3b1c97db74fb426fe5f38c7ea5"
     ],
     "includes/class-posts.php": [
-        "8ace5009d0541fedc0d27037d18e97d69d3c0e573b37cc73c0fe463ec32fdea6",
-        "1eee76689912a159bfaa6e9716983155b3e823f3"
+        "23a2e6d846321be5a8e1c5f20bd7100ad0c5c6e132c0fd5e25b308493ad7405e",
+        "84fc5238bf23f981b508345bec5fc3d28dbe279d"
     ],
     "includes/class-custom-post-types.php": [
-        "1d65b3b924cc48a5e9dad31eb03b78af56bb9a38ad310d161909163e32f88be5",
-        "01248d57a56ff9bbbdbb07ae83eb88808522496b"
+        "d3d3f2b0ce617dbe6eb44340955524123e87d7c8e0d086cb4f9598014e124ec6",
+        "a92b23e146d33c916a41e84e779c6a5a6df46763"
     ],
     "includes/class-list-query.php": [
-        "0674a64ab353bef92af09afde6c6a93744775671d663729bcf280e5ec3ed1d90",
-        "1b29ca7f54e0d1287dec2550bce3f72959528023"
+        "1c5a33af589ba346ec80ac3fd28c10a6c0fdcc4367526317412bc9afe9cec4d4",
+        "501be3c432be33215dfa041fc137ceacae8c2de1"
     ],
     "includes/class-untrusted.php": [
         "5a0ba6dffdf9c30b0ec7a01c6d7cbaa7c9f15c3707adc04e06255deb41104e20",

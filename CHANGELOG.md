@@ -6,6 +6,15 @@ Repository, CI, contributor, and GitHub platform changes are tracked separately 
 
 ## Unreleased
 
+### Changed
+
+- Count internal and external links in one pass during SEO analysis. Plugin
+  listings now read update data once per list, and plugin audits calculate
+  totals while building the results.
+- Share ability schemas, tool annotations and success responses across the
+  plugin. Metadata checks reuse the fixed list of writable SEO fields while
+  still checking the current user's permissions for each key.
+
 ### Fixed
 
 - Preserve structured, redacted input errors on MCP Adapter 0.7.3 and on

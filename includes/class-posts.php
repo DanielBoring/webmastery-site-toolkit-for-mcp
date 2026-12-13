@@ -100,20 +100,7 @@ class Webmastery_MCP_Posts {
 		$label = 'post' === $type ? 'Post' : 'Page';
 
 		// --- list ---
-		$list_input = [
-			'type'       => 'object',
-			'default'    => [],
-			'properties' => [
-				'status'   => [ 'type' => 'string', 'enum' => [ 'publish', 'draft', 'pending', 'private', 'trash', 'any' ], 'default' => 'any' ],
-				'search'   => [ 'type' => 'string' ],
-				'per_page' => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20 ],
-				'page'     => [ 'type' => 'integer', 'minimum' => 1, 'default' => 1 ],
-				'author'   => [ 'type' => 'integer' ],
-				'orderby'  => [ 'type' => 'string', 'enum' => [ 'date', 'title', 'modified', 'id' ], 'default' => 'date' ],
-				'order'    => [ 'type' => 'string', 'enum' => [ 'ASC', 'DESC' ], 'default' => 'DESC' ],
-				'fields'   => Webmastery_MCP_List_Query::fields_schema(),
-			],
-		];
+		$list_input = Webmastery_MCP_List_Query::posts_schema();
 
 		if ( 'post' === $type ) {
 			$list_input['properties']['category_id'] = [ 'type' => 'integer' ];
@@ -136,16 +123,10 @@ class Webmastery_MCP_Posts {
 					return Webmastery_MCP_Response::from_wp_error( $data );
 				}
 
-				return [
-					'success' => true,
-					'data'    => $data,
-				];
+				return Webmastery_MCP_Response::ok( $data );
 			},
 			'permission_callback' => Webmastery_MCP_Post_Access::permission( 'post' === $type ? 'edit_posts' : 'edit_pages' ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 
 		// --- get ---
@@ -153,13 +134,9 @@ class Webmastery_MCP_Posts {
 			'label'               => "Get {$label}",
 			'description'         => "Get a single WordPress {$type} by ID.",
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					"{$type}_id" => [ 'type' => 'integer', 'description' => ucfirst( $type ) . ' ID' ],
-				],
-				'required'   => [ "{$type}_id" ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				"{$type}_id" => [ 'type' => 'integer', 'description' => ucfirst( $type ) . ' ID' ],
+			], [ "{$type}_id" ] ),
 			'execute_callback'    => function ( $input ) use ( $type ) {
 				$id   = absint( $input[ "{$type}_id" ] );
 				$post = get_post( $id );
@@ -174,10 +151,7 @@ class Webmastery_MCP_Posts {
 				return [ 'success' => true, 'data' => self::normalize( $post ) ];
 			},
 			'permission_callback' => Webmastery_MCP_Post_Access::object_permission( $type, "{$type}_id", 'edit_post' ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => true ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::READ,
 		] );
 
 		// --- create ---
@@ -202,11 +176,7 @@ class Webmastery_MCP_Posts {
 			'label'               => "Create {$label}",
 			'description'         => "Create a new WordPress {$type} without metadata or SEO aliases. Create a draft, write metadata with update-post-meta, then publish; the steps are not atomic.",
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => $create_props,
-				'required'   => [ 'title', 'content' ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( $create_props, [ 'title', 'content' ] ),
 			'execute_callback'    => function ( $input ) use ( $type ) {
 				$metadata_error = Webmastery_MCP_Post_Meta::reject_combined_metadata( $input );
 				if ( null !== $metadata_error ) {
@@ -269,10 +239,7 @@ class Webmastery_MCP_Posts {
 				return [ 'success' => true, 'data' => $data ];
 			},
 			'permission_callback' => Webmastery_MCP_Post_Access::create_permission( $type ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => false, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::WRITE,
 		] );
 
 		// --- update ---
@@ -298,11 +265,7 @@ class Webmastery_MCP_Posts {
 			'label'               => "Update {$label}",
 			'description'         => "Update an existing WordPress {$type} without metadata or SEO aliases. Use update-post-meta separately for each metadata key.",
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => $update_props,
-				'required'   => [ "{$type}_id" ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( $update_props, [ "{$type}_id" ] ),
 			'execute_callback'    => function ( $input ) use ( $type, $slug ) {
 				$metadata_error = Webmastery_MCP_Post_Meta::reject_combined_metadata( $input );
 				if ( null !== $metadata_error ) {
@@ -374,10 +337,7 @@ class Webmastery_MCP_Posts {
 				return [ 'success' => true, 'data' => $data ];
 			},
 			'permission_callback' => Webmastery_MCP_Post_Access::object_permission( $type, "{$type}_id", 'edit_post' ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => false, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::WRITE,
 		] );
 
 		// --- delete (trash) ---
@@ -385,13 +345,9 @@ class Webmastery_MCP_Posts {
 			'label'               => "Delete {$label}",
 			'description'         => "Move a WordPress {$type} to trash. Refuses to delete when site trash is disabled.",
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					"{$type}_id" => [ 'type' => 'integer', 'description' => ucfirst( $type ) . ' ID to trash' ],
-				],
-				'required'   => [ "{$type}_id" ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				"{$type}_id" => [ 'type' => 'integer', 'description' => ucfirst( $type ) . ' ID to trash' ],
+			], [ "{$type}_id" ] ),
 			'execute_callback'    => function ( $input ) use ( $type ) {
 				$id   = absint( $input[ "{$type}_id" ] );
 				$post = get_post( $id );
@@ -416,10 +372,7 @@ class Webmastery_MCP_Posts {
 				return [ 'success' => true, 'data' => [ 'id' => $id, 'status' => 'trash' ] ];
 			},
 			'permission_callback' => Webmastery_MCP_Post_Access::object_permission( $type, "{$type}_id", 'delete_post' ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => true, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::DESTRUCTIVE,
 		] );
 
 		// --- restore (untrash) ---
@@ -427,13 +380,9 @@ class Webmastery_MCP_Posts {
 			'label'               => "Restore {$label}",
 			'description'         => "Restore a WordPress {$type} from trash.",
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					"{$type}_id" => [ 'type' => 'integer', 'description' => ucfirst( $type ) . ' ID to restore from trash' ],
-				],
-				'required'   => [ "{$type}_id" ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				"{$type}_id" => [ 'type' => 'integer', 'description' => ucfirst( $type ) . ' ID to restore from trash' ],
+			], [ "{$type}_id" ] ),
 			'execute_callback'    => function ( $input ) use ( $type ) {
 				$id   = absint( $input[ "{$type}_id" ] );
 				$post = get_post( $id );
@@ -454,10 +403,7 @@ class Webmastery_MCP_Posts {
 				return [ 'success' => true, 'data' => self::normalize( $id ) ];
 			},
 			'permission_callback' => Webmastery_MCP_Post_Access::restore_permission( $type, "{$type}_id" ),
-			'meta'                => [
-				'annotations' => [ 'readonly' => false, 'destructive' => false, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::WRITE,
 		] );
 	}
 }

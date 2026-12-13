@@ -53,22 +53,15 @@ class Webmastery_MCP_Link_Scan {
 			'label'               => 'Scan Broken Links',
 			'description'         => 'Check the <a href> links in one post or page. Internal links (same site host) are resolved without any HTTP request: ok, not_published, not_found (trashed or deleted object) or unresolved (no post or attachment matches, e.g. archives). External links are listed as not_checked unless check_external is true, which needs manage_options and sends a HEAD request (ranged GET fallback) from the server to each public external URL: at most 10 requests, 2 per host and about 20 seconds per call; continue with next_offset. Private, reserved and local addresses are never requested. Results are not cached.',
 			'category'            => 'webmastery-site-toolkit-for-mcp',
-			'input_schema'        => [
-				'type'       => 'object',
-				'properties' => [
-					'post_id'        => [ 'type' => 'integer', 'minimum' => 1, 'description' => 'Post or page ID to scan.' ],
-					'check_external' => [ 'type' => 'boolean', 'default' => false, 'description' => 'Request external links from the server (requires manage_options).' ],
-					'max_links'      => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => self::MAX_LINKS, 'default' => self::DEFAULT_LINKS, 'description' => 'Unique links considered in this call.' ],
-					'offset'         => [ 'type' => 'integer', 'minimum' => 0, 'default' => 0, 'description' => 'Index of the first unique link; use next_offset to continue.' ],
-				],
-				'required'   => [ 'post_id' ],
-			],
+			'input_schema'        => \Webmastery_MCP_Tool::input( [
+				'post_id'        => [ 'type' => 'integer', 'minimum' => 1, 'description' => 'Post or page ID to scan.' ],
+				'check_external' => [ 'type' => 'boolean', 'default' => false, 'description' => 'Request external links from the server (requires manage_options).' ],
+				'max_links'      => [ 'type' => 'integer', 'minimum' => 1, 'maximum' => self::MAX_LINKS, 'default' => self::DEFAULT_LINKS, 'description' => 'Unique links considered in this call.' ],
+				'offset'         => [ 'type' => 'integer', 'minimum' => 0, 'default' => 0, 'description' => 'Index of the first unique link; use next_offset to continue.' ],
+			], [ 'post_id' ] ),
 			'execute_callback'    => [ self::class, 'execute' ],
 			'permission_callback' => [ self::class, 'permission' ],
-			'meta'                => [
-				'annotations' => [ 'readonly' => true, 'destructive' => false, 'idempotent' => false ],
-				'mcp'         => [ 'public' => true, 'type' => 'tool' ],
-			],
+			'meta'                => \Webmastery_MCP_Tool::VOLATILE_READ,
 		] );
 	}
 
