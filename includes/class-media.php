@@ -317,7 +317,13 @@ class Webmastery_MCP_Media {
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- Configure cancellation on core's existing transport, not a separate request.
 			$enabled = curl_setopt( $handle, CURLOPT_NOPROGRESS, false );
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt -- Requests' own write callback and byte clamp are retained.
-			$configured = curl_setopt( $handle, $progress_option, static fn() => $too_large ? 1 : 0 );
+			$configured = curl_setopt(
+				$handle,
+				$progress_option,
+				static function () use ( &$too_large ) {
+					return $too_large ? 1 : 0;
+				}
+			);
 			if ( ! $enabled || ! $configured ) {
 				throw new \WpOrg\Requests\Exception( 'Could not configure bounded image transfer.', 'webmastery_image_transport' );
 			}

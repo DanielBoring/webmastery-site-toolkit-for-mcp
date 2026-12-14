@@ -41,53 +41,7 @@ class Webmastery_MCP_Comments {
 			] )
 		) );
 
-		wp_register_ability( 'webmastery-site-toolkit-for-mcp/reply-comment', \Webmastery_MCP_Tool::def(
-			'Reply Comment',
-			'Create a threaded reply under an existing WordPress comment as the authenticated user.',
-			static function ( $input ) {
-				$parent = get_comment( absint( $input['comment_id'] ?? 0 ) );
-				if ( ! $parent ) {
-					return Webmastery_MCP_Response::legacy_error( 'not_found', 'Comment not found.' );
-				}
-				$post = get_post( (int) $parent->comment_post_ID );
-				if ( ! $post ) {
-					return Webmastery_MCP_Response::legacy_error( 'not_found', 'Comment post not found.' );
-				}
-				if ( ! current_user_can( 'edit_post', (int) $post->ID ) ) {
-					return Webmastery_MCP_Response::legacy_error( 'forbidden', 'Requires edit_post capability for the related post.' );
-				}
-				$content = wp_kses_post( (string) ( $input['content'] ?? '' ) );
-				if ( '' === trim( wp_strip_all_tags( $content ) ) ) {
-					return Webmastery_MCP_Response::legacy_error( 'invalid_content', 'Comment content is required.' );
-				}
-				$user = wp_get_current_user();
-				if ( ! $user || ! $user->exists() ) {
-					return Webmastery_MCP_Response::legacy_error( 'forbidden', 'Authenticated user is required to reply to a comment.' );
-				}
-				$result = wp_new_comment( wp_slash( [
-					'comment_post_ID'      => (int) $post->ID,
-					'comment_parent'       => (int) $parent->comment_ID,
-					'comment_content'      => $content,
-					'user_id'              => (int) $user->ID,
-					'comment_author'       => $user->display_name,
-					'comment_author_email' => $user->user_email,
-					'comment_author_url'   => $user->user_url,
-				] ), true );
-				if ( is_wp_error( $result ) ) {
-					return Webmastery_MCP_Response::from_wp_error( $result );
-				}
-				$comment = get_comment( (int) $result );
-				return $comment
-					? Webmastery_MCP_Response::ok( self::normalize( $comment ) )
-					: Webmastery_MCP_Response::legacy_error( 'create_failed', 'Failed to create comment reply.' );
-			},
-			self::reply_permission(),
-			\Webmastery_MCP_Tool::WRITE,
-			\Webmastery_MCP_Tool::input( [
-				'comment_id' => [ 'type' => 'integer', 'description' => 'Parent comment ID' ],
-				'content'    => [ 'type' => 'string', 'description' => 'Reply comment content' ],
-			], [ 'comment_id', 'content' ] )
-		) );
+		self::register_reply();
 
 		wp_register_ability( 'webmastery-site-toolkit-for-mcp/update-comment', \Webmastery_MCP_Tool::def(
 			'Update Comment',
@@ -163,6 +117,56 @@ class Webmastery_MCP_Comments {
 				\Webmastery_MCP_Tool::id_input( 'comment_id', 'Comment ID' )
 			) );
 		}
+	}
+
+	private static function register_reply(): void {
+		wp_register_ability( 'webmastery-site-toolkit-for-mcp/reply-comment', \Webmastery_MCP_Tool::def(
+			'Reply Comment',
+			'Create a threaded reply under an existing WordPress comment as the authenticated user.',
+			static function ( $input ) {
+				$parent = get_comment( absint( $input['comment_id'] ?? 0 ) );
+				if ( ! $parent ) {
+					return Webmastery_MCP_Response::legacy_error( 'not_found', 'Comment not found.' );
+				}
+				$post = get_post( (int) $parent->comment_post_ID );
+				if ( ! $post ) {
+					return Webmastery_MCP_Response::legacy_error( 'not_found', 'Comment post not found.' );
+				}
+				if ( ! current_user_can( 'edit_post', (int) $post->ID ) ) {
+					return Webmastery_MCP_Response::legacy_error( 'forbidden', 'Requires edit_post capability for the related post.' );
+				}
+				$content = wp_kses_post( (string) ( $input['content'] ?? '' ) );
+				if ( '' === trim( wp_strip_all_tags( $content ) ) ) {
+					return Webmastery_MCP_Response::legacy_error( 'invalid_content', 'Comment content is required.' );
+				}
+				$user = wp_get_current_user();
+				if ( ! $user || ! $user->exists() ) {
+					return Webmastery_MCP_Response::legacy_error( 'forbidden', 'Authenticated user is required to reply to a comment.' );
+				}
+				$result = wp_new_comment( wp_slash( [
+					'comment_post_ID'      => (int) $post->ID,
+					'comment_parent'       => (int) $parent->comment_ID,
+					'comment_content'      => $content,
+					'user_id'              => (int) $user->ID,
+					'comment_author'       => $user->display_name,
+					'comment_author_email' => $user->user_email,
+					'comment_author_url'   => $user->user_url,
+				] ), true );
+				if ( is_wp_error( $result ) ) {
+					return Webmastery_MCP_Response::from_wp_error( $result );
+				}
+				$comment = get_comment( (int) $result );
+				return $comment
+					? Webmastery_MCP_Response::ok( self::normalize( $comment ) )
+					: Webmastery_MCP_Response::legacy_error( 'create_failed', 'Failed to create comment reply.' );
+			},
+			self::reply_permission(),
+			\Webmastery_MCP_Tool::WRITE,
+			\Webmastery_MCP_Tool::input( [
+				'comment_id' => [ 'type' => 'integer', 'description' => 'Parent comment ID' ],
+				'content'    => [ 'type' => 'string', 'description' => 'Reply comment content' ],
+			], [ 'comment_id', 'content' ] )
+		) );
 	}
 
 	/**
