@@ -317,7 +317,7 @@ class Webmastery_MCP_Plugins {
 		$parts        = explode( '/', $plugin );
 		$slug         = sanitize_key( $raw_slug ?? ( count( $parts ) > 1 ? $parts[0] : basename( $plugin, '.php' ) ) );
 		$raw_req      = $first_scalar( 'requires' ) ?? ( ! empty( $plugin_data['RequiresWP'] ) ? (string) $plugin_data['RequiresWP'] : null );
-		$tested_up_to = self::get_plugin_tested_up_to( $plugin, $update, $no_update );
+		$tested_up_to = self::get_plugin_tested_up_to( $plugin, is_object( $update ) ? $update : null, $no_update );
 		$critical     = is_object( $update ) && ( ! empty( $update->security ) || ! empty( $update->security_update ) || ! empty( $update->is_security_update ) );
 
 		return [

@@ -161,7 +161,7 @@ class Webmastery_MCP_SEO {
 		[ $meta_desc, $desc_known ] = self::read_provider_pair( $id, [ 'yoast_meta_description' => '_yoast_wpseo_metadesc', 'seopress_meta_description' => '_seopress_titles_desc' ], 'seo_provider_meta_source', 'meta_description', $data, $unavailable_fields, $unavailable_checks );
 		$data['seo_plugins']        = [ 'yoast_active' => self::is_provider_active( 'yoast' ), 'seopress_active' => self::is_provider_active( 'seopress' ) ];
 		if ( $desc_known ) {
-			if ( '' === $meta_desc ) {
+			if ( empty( $meta_desc ) ) {
 				$issue( 'meta_description', 'No Yoast SEO or SEOPress meta description set.' );
 			} else {
 				$desc_len = mb_strlen( $meta_desc );
@@ -173,7 +173,7 @@ class Webmastery_MCP_SEO {
 
 		[ $focus_kw, $kw_known ] = self::read_provider_pair( $id, [ 'yoast_focus_keyword' => '_yoast_wpseo_focuskw', 'seopress_focus_keywords' => '_seopress_analysis_target_kw' ], 'seo_provider_focus_source', 'focus_keyword', $data, $unavailable_fields, $unavailable_checks );
 		if ( $kw_known ) {
-			if ( '' === $focus_kw ) {
+			if ( empty( $focus_kw ) ) {
 				$issue( 'focus_keyword', 'No Yoast SEO focus keyphrase or SEOPress target keyword set.' );
 			} elseif ( false !== stripos( $title, $focus_kw ) ) {
 				$pass( 'keyword_in_title', 'Focus keyword found in title.' );

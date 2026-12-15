@@ -64,6 +64,18 @@ final class PluginAuditAccuracyTest extends TestCase {
 		return $updates;
 	}
 
+	public function test_unexpected_pending_update_shapes_preserve_the_audit(): void {
+		$plugin = 'alpha/alpha.php';
+		foreach ( array( array( 'tested' => '9.0' ), '2.0', false ) as $entry ) {
+			$updates = self::updates( array( $plugin => $entry ), array( $plugin => (object) array( 'tested' => '6.8' ) ) );
+			$record = self::audit( $plugin, array( 'Name' => 'Alpha' ), $updates );
+			self::assertTrue( $record['update_available'] );
+			self::assertNull( $record['new_version'] );
+			self::assertSame( '6.8', $record['tested_up_to'] );
+			self::assertFalse( $record['critical_update'] );
+		}
+	}
+
 	public function test_pending_update_record_takes_precedence(): void {
 		$this->write( 'alpha/alpha.php', "<?php\n/* Plugin Name: Alpha\nTested up to: 5.0 */" );
 		$this->write( 'alpha/readme.txt', "=== Alpha ===\nTested up to: 6.1\n" );

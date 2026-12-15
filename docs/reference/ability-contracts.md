@@ -206,6 +206,8 @@ SEO overview samples at most 100 published post/page IDs in ascending ID order. 
 
 SEO Analyze Post uses static focus-keyword diagnostics: `Focus keyword found in title.` or `Focus keyword not found in title.` Authorized stored values remain unchanged in `data.metrics.yoast_focus_keyword` and `data.metrics.seopress_focus_keywords`; `seo_provider_focus_source` retains authorized Yoast-first selection with SEOPress fallback. Metadata denials follow the authorization rules above. The data/message separation and additive field markers do not make these values instructions.
 
+For compatibility, SEO diagnostics treat a selected meta description or focus keyword of exactly `"0"` as missing. The authorized metrics retain the original string.
+
 SEO Analyze Post's `data.metrics.internal_links` and `external_links` count anchor occurrences in stored content. Web URLs are classified by parsed hostname: comparison ignores case, one leading `www.`, HTTP versus HTTPS, ports, and the home URL's path. Other subdomains and hostname-prefix lookalikes are external. Protocol-relative URLs (`//host/path`) use the same host comparison. Root-relative and path-relative URLs, query-only references, and fragment-only references count as internal. Empty hrefs, URLs that cannot be parsed, hostless absolute web URLs, and non-web schemes such as `mailto:`, `tel:`, `javascript:`, and `ftp:` count toward neither metric. HTML entities in hrefs are decoded and surrounding whitespace is trimmed before classification. This is a local SEO heuristic; it performs no network requests and does not establish that either host variant resolves, redirects, or serves the same site. Input remains the required integer `post_id`, and effective `edit_post` authorization remains required.
 
 ### Rank Math and All in One SEO metadata
@@ -550,6 +552,10 @@ dots, at most 20 characters); anything else is skipped. `abandoned` is `true`
 when that version is two or more minor releases behind the running WordPress
 version. `requires_wp` and `slug` also use the cached "no update" record when
 there is no pending update. Field names and types are unchanged.
+
+If a pending update entry is an array or scalar, the audit still counts the
+update and checks the remaining sources for `tested_up_to`. It reports
+`new_version` as `null` and `critical_update` as `false` for that entry.
 
 `critical_updates` and each `items[].critical_update` are deprecated since 3.2.0
 and will be removed in 4.0.0. WordPress.org update data does not identify

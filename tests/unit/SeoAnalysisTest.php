@@ -100,6 +100,19 @@ final class SeoAnalysisTest extends TestCase {
 		$this->assertSame( $internal ? '1 internal link(s) found.' : 'No internal links found. Internal links help with crawlability.', $checks['internal_links']['message'] );
 	}
 
+	public function test_zero_string_preserves_missing_metadata_diagnostics(): void {
+		$case = wstm108_seo_cases()['no_keyword'];
+		$case['title'] = 'SEO analysis fixture title with 0 in it';
+		$case['meta']['_yoast_wpseo_focuskw'] = '0';
+		$case['meta']['_yoast_wpseo_metadesc'] = '0';
+		$data = $this->analyze( $case )['data'];
+		$issues = array_column( $data['issues'], 'severity', 'check' );
+		self::assertSame( 'warn', $issues['meta_description'] );
+		self::assertSame( 'warn', $issues['focus_keyword'] );
+		self::assertNotContains( 'keyword_in_title', array_column( $data['good'], 'check' ) );
+		self::assertSame( '0', $data['metrics']['yoast_focus_keyword'] );
+	}
+
 	public function test_mixed_link_fixture_preserves_metrics_and_findings(): void {
 		$GLOBALS['wstm_test_seo_home'] = 'https://www.example.test';
 		$this->test_stored_keywords_are_data_not_diagnostics( wstm201_seo_link_case( $GLOBALS['wstm_test_seo_home'] ) );
