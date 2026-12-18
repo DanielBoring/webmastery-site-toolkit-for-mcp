@@ -1,34 +1,10 @@
 parameters:
 	ignoreErrors:
 		-
-			message: '#^Method Webmastery_MCP_Comments\:\:normalize\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: includes/class-comments.php
-
-		-
-			message: '#^Method Webmastery_MCP_Comments\:\:normalize\(\) has parameter \$comment with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: includes/class-comments.php
-
-		-
 			message: '#^Strict comparison using \!\=\= between '''' and '''' will always evaluate to false\.$#'
 			identifier: notIdentical.alwaysFalse
 			count: 1
 			path: includes/class-content-hygiene.php
-
-		-
-			message: '#^Strict comparison using \!\=\= between '''' and '''' will always evaluate to false\.$#'
-			identifier: notIdentical.alwaysFalse
-			count: 1
-			path: includes/class-database-health.php
-
-		-
-			message: '#^Negated boolean expression is always true\.$#'
-			identifier: booleanNot.alwaysTrue
-			count: 1
-			path: includes/class-media.php
 
 		-
 			message: '#^Parameter \#1 \$file_array of function media_handle_sideload expects array\<string\>, array\<string, array\<string, string\>\|int\<1, max\>\|string\> given\.$#'
@@ -37,25 +13,7 @@ parameters:
 			path: includes/class-media.php
 
 		-
-			message: '#^Result of && is always false\.$#'
-			identifier: booleanAnd.alwaysFalse
-			count: 5
-			path: includes/class-media.php
-
-		-
-			message: '#^Strict comparison using \!\=\= between null and null will always evaluate to false\.$#'
-			identifier: notIdentical.alwaysFalse
-			count: 3
-			path: includes/class-media.php
-
-		-
-			message: '#^Strict comparison using \=\=\= between mixed and \*NEVER\* will always evaluate to false\.$#'
-			identifier: identical.alwaysFalse
-			count: 3
-			path: includes/class-media.php
-
-		-
 			message: '#^Unable to resolve the template type T in call to function rest_sanitize_boolean$#'
 			identifier: argument.templateType
-			count: 2
+			count: 1
 			path: includes/class-seo.php

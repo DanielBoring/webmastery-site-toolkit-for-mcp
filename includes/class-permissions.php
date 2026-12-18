@@ -9,7 +9,7 @@ final class Webmastery_MCP_Permissions {
 	 * @param string $cap WordPress capability.
 	 * @return true|WP_Error
 	 */
-	public static function check( string $cap ): bool|WP_Error {
+	public static function check( string $cap ): bool|\WP_Error {
 		if ( ! current_user_can( $cap ) ) {
 			return Webmastery_MCP_Response::local_error( 'forbidden', "Requires {$cap} capability." );
 		}

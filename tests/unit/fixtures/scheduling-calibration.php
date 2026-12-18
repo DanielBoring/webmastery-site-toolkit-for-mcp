@@ -49,9 +49,9 @@ function load_ledger( ?string $source = null ): stdClass {
 
 function bounded_source_bindings(): array {
 	return array(
-		'includes/class-posts.php' => array( '8ace5009d0541fedc0d27037d18e97d69d3c0e573b37cc73c0fe463ec32fdea6', '1eee76689912a159bfaa6e9716983155b3e823f3' ),
-		'includes/class-custom-post-types.php' => array( '1d65b3b924cc48a5e9dad31eb03b78af56bb9a38ad310d161909163e32f88be5', '01248d57a56ff9bbbdbb07ae83eb88808522496b' ),
-		'includes/class-list-query.php' => array( '0674a64ab353bef92af09afde6c6a93744775671d663729bcf280e5ec3ed1d90', '1b29ca7f54e0d1287dec2550bce3f72959528023' ),
+		'includes/class-posts.php' => array( '138cacaa38c658e3a9643f053ce9f29a6cf011048f80feaf4314d1c6b84b3fba', '3aed71f450980e4e1e74845bfb1f060bf8efc236' ),
+		'includes/class-custom-post-types.php' => array( 'b32a2106990fde470c10659d9d86a0cdc65c85f2206a922f6b31845608260ed3', '8072a764b7da736cc2e92c82544d8ef298fc5f2a' ),
+		'includes/class-list-query.php' => array( '4a96f3e82bd07a019f3276577bf901ff93c771d6dbf72c5cd2e00cc8fcfe4ec5', '906c1d010ef5db8a49db447acdd39386267a5f06' ),
 		'includes/class-untrusted.php' => array( '5a0ba6dffdf9c30b0ec7a01c6d7cbaa7c9f15c3707adc04e06255deb41104e20', 'dd504fd3eae59bc945768b2249f122026af8bdef' ),
 		'includes/class-input.php' => \wstm_test_product_binding( 'includes/class-input.php' ),
 		'includes/class-response.php' => \wstm_test_product_binding( 'includes/class-response.php' ),

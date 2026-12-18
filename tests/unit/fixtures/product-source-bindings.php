@@ -2,7 +2,7 @@
 
 function wstm_test_product_binding( string $path ): array {
 	$json = file_get_contents( __DIR__ . '/product-source-bindings.json' );
-	if ( ! is_string( $json ) || '9aa024cae17d9925549345ee2b8123b80a0c1e14005553ec589136161dadd351' !== hash( 'sha256', $json ) ) {
+	if ( ! is_string( $json ) || 'ef665054cc20a7d397ade6f470158d768820a4d90f2e60591736b04128d7b98d' !== hash( 'sha256', $json ) ) {
 		throw new RuntimeException( 'Finite product calibration identities changed.' );
 	}
 	$bindings = json_decode( $json, true, 512, JSON_THROW_ON_ERROR );
