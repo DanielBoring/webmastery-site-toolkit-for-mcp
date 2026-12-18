@@ -215,7 +215,7 @@ final class Webmastery_MCP_Response {
 		if ( self::owns( $name ) ) {
 			$args['ability_class'] = Webmastery_MCP_Ability::class;
 			if ( defined( 'WP\\MCP\\Core\\McpAdapter::VERSION' )
-				&& in_array( constant( 'WP\\MCP\\Core\\McpAdapter::VERSION' ), [ '0.7.2', '0.7.3' ], true ) ) {
+				&& in_array( constant( 'WP\\MCP\\Core\\McpAdapter::VERSION' ), [ '0.7.2', '0.7.3', '0.7.4' ], true ) ) {
 				require_once __DIR__ . '/class-adapter-ability.php';
 				$args['ability_class'] = Webmastery_MCP_Adapter_Ability::class;
 			}

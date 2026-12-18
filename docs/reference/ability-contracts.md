@@ -95,7 +95,7 @@ core `WP_Error` object and its original data; normalize it with
 a core keyword such as `format` or a combinator fails, details remain `{}`.
 Diagnostics do not alter schema acceptance, authorization, or defaults.
 On the standard gateway and individual tool routes, Webmastery returns
-the public error envelope when MCP Adapter 0.7.2 or 0.7.3 rejects input
+the public error envelope when MCP Adapter 0.7.2, 0.7.3 or 0.7.4 rejects input
 before checking permissions. On WordPress 7.2, core prepares the input,
 including sanitization and revalidation of changed values. Earlier versions
 use the Toolkit's normalization and validation path. Native callers retain

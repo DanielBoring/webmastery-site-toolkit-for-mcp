@@ -113,7 +113,7 @@ final class ResponseTest extends TestCase {
 	}
 
 	public static function preparation_cases(): iterable {
-		foreach ( array( '0.7.1' => false, '0.7.2' => true, '0.7.3' => true, '0.7.4' => false ) as $version => $bridge ) {
+		foreach ( array( '0.7.1' => false, '0.7.2' => true, '0.7.3' => true, '0.7.4' => true, '0.7.5' => false ) as $version => $bridge ) {
 			yield "legacy core, Adapter $version" => array( $version, false, $bridge );
 			yield "native preparation, Adapter $version" => array( $version, true, $bridge );
 		}
