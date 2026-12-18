@@ -4,7 +4,7 @@ Tags: mcp, ai, automation, content-management, claude
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 3.2.1
+Stable tag: 3.2.2
 License: GPL-2.0+
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Donate link: https://paypal.me/VirtuallyBoring
@@ -293,6 +293,12 @@ Security fixes target the latest stable release. Reports receive a best-effort r
 
 == Changelog ==
 
+= 3.2.2 =
+
+* Restore structured input errors on MCP Adapter 0.7.3 and 0.7.4, and on WordPress 7.2 with Adapter 0.7.2. Error messages omit submitted values and unknown field names. Native WordPress callers keep the original validation error.
+* Speed up plugin listings by reading cached update data once per list. Plugin audits still report compatibility details when an update record has an unexpected format.
+* Count internal and external links in one pass during SEO analysis.
+
 = 3.2.1 =
 
 * Restore structured MCP input errors and redact unknown field names on standard MCP Adapter 0.7.2 tool calls.
@@ -411,6 +417,9 @@ Security fixes target the latest stable release. Reports receive a best-effort r
 * Add block inspection, single-block replacement, and safer partial post body edits.
 
 == Upgrade Notice ==
+
+= 3.2.2 =
+Restore structured input errors on MCP Adapter 0.7.3 and 0.7.4, including on WordPress 7.2. Plugin listings and SEO link analysis also run faster.
 
 = 3.2.1 =
 Restores structured, redacted input errors for sites using MCP Adapter 0.7.2. You can keep the Adapter installed while updating Webmastery.
