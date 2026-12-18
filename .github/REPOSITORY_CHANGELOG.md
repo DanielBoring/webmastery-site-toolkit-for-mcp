@@ -6,10 +6,13 @@ Plugin-facing release notes belong in `CHANGELOG.md`.
 
 ## Unreleased
 
+- Update QA to WordPress 7.2, MCP Adapter 0.7.4, WP-CLI 3.0.1, Yoast 29.1
+  and SEOPress 10.5.2. Keep the WordPress 6.9 provider pins unchanged.
+
 - Cover malformed pending plugin updates and SEO diagnostics for the string
   `"0"` in the product unit suite.
 
-- Exercise MCP Adapter 0.7.3 in compatibility QA and check early input
+- Exercise MCP Adapter 0.7.3 and 0.7.4 in compatibility QA and check early input
   rejection on both tool routes with and without WordPress 7.2 preparation.
 
 - Keep QA plugin commands in CLI context under WP-CLI 3 so the SEOPress

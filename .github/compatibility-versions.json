@@ -1,11 +1,11 @@
 {
-    "wordpress": "7.1.4",
-    "mcp_adapter": "0.7.1",
-    "mcp_adapter_sha256": "c8bc28f83d3c39beffa2add4f6becc0b1ae54097df433697d1dbe6520a80d769",
-    "wp_cli": "2.12.0",
-    "wp_cli_sha512": "be928f6b8ca1e8dfb9d2f4b75a13aa4aee0896f8a9a0a1c45cd5d2c98605e6172e6d014dda2e27f88c98befc16c040cbb2bd1bfa121510ea5cdf5f6a30fe8832",
-    "yoast": "28.8",
-    "seopress": "10.4",
+    "wordpress": "7.2",
+    "mcp_adapter": "0.7.4",
+    "mcp_adapter_sha256": "b545c691a04644d8e938a24d6995881ec9a7bf256a2078502f7f258cd9ef147f",
+    "wp_cli": "3.0.1",
+    "wp_cli_sha512": "1483f4d6e463633adf961044b8dee3d231e74a5b44351cc37705ae42d48314262bd8f026218347211fab8b515d270f678d9665b97359de90c050403c70b6b66d",
+    "yoast": "29.1",
+    "seopress": "10.5.2",
     "wp69_yoast": "28.6",
     "wp69_seopress": "10.3",
     "plugin_check": "2.2.0"

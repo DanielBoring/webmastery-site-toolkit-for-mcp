@@ -572,16 +572,22 @@ check in the owned Docker test environment. Its version 2 report records the
 Adapter version, the core preparation capability, and observations from each
 request. Use the matching checkout to verify a report from an earlier run.
 
-To verify Adapter 0.7.2 or 0.7.3 locally, run `scripts/qa-run.sh all`
-with `MCP_ADAPTER_ZIP` and `MCP_ADAPTER_SHA256` set to the selected release
-asset and its verified digest. Repeat with `WORDPRESS_IMAGE=wordpress:7.2-php8.2-apache`
-in a fresh checkout to exercise native input preparation. In both the gateway (`http`) and individual
-schema reports, each of the 149 invalid inputs must have one
-`preparation_rejections` event, zero callbacks or mutations, and identical
-before/after snapshots. The three valid-input controls must have zero
-preparation rejections. On the pinned 0.7.1 Adapter, each invalid MCP call
-reaches one registered callback. Run the same command without overrides to
-exercise that path.
+Run `bash scripts/qa-run.sh all` on the WordPress 7.2 and Adapter 0.7.4
+baseline. Repeat in a fresh checkout with an earlier WordPress image to
+cover the Toolkit preparation path. For Adapter 0.7.2 or 0.7.3, set
+`MCP_ADAPTER_ZIP` and `MCP_ADAPTER_SHA256` to the selected asset and digest.
+In the gateway (`http`) and individual schema reports, each of the 149 invalid
+inputs must have one `preparation_rejections` event, zero callbacks or
+mutations, and identical before/after snapshots. The three valid-input
+controls must have zero preparation rejections. To check the older
+callback path, override the Adapter with 0.7.1 as described in
+[compatibility QA](../../docs/07-compatibility-qa.md).
+
+With Adapter 0.7.4, call `get-post` through the default gateway and the
+individual tool as an administrator. Use a valid integer ID for an existing
+post, then repeat with `{"post_id":"invalid"}`. The first call should succeed.
+The second must set `isError` and return JSON in the text content with reason
+`ability_invalid_input` and field `$.post_id`, without echoing the supplied value.
 
 The synthetic missing-schema error fixture clears its schema after registration
 and restores only that probe's original permission callback: clearing the

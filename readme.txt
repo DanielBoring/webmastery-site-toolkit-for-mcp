@@ -2,7 +2,7 @@
 Contributors: deboring
 Tags: mcp, ai, automation, content-management, claude
 Requires at least: 6.9
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.0
 Stable tag: 3.2.1
 License: GPL-2.0+
@@ -81,7 +81,7 @@ An independent production ZIP from main commit 115b577bf59e4d3c33b0ccc78d9317e09
 
 = What happens if a tool receives invalid input? =
 
-On standard MCP Adapter 0.7.2 and 0.7.3 tool calls, Webmastery returns a structured error without exposing supplied values or unknown property names. WordPress 7.2 handles input sanitization and rechecks changed values. Native WordPress validation keeps the original error.
+On standard MCP Adapter 0.7.2, 0.7.3 and 0.7.4 tool calls, Webmastery returns a structured error without exposing supplied values or unknown property names. WordPress 7.2 handles input sanitization and rechecks changed values. Native WordPress validation keeps the original error.
 
 = What changes for clients upgrading to 3.0.0? =
 

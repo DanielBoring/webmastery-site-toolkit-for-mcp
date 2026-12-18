@@ -32,7 +32,7 @@ function wstm126_expected_labels(): array {
 function wstm126_adapter_prepares( string $version ): bool {
 	return match ( $version ) {
 		'0.6.1', '0.7.0', '0.7.1' => false,
-		'0.7.2', '0.7.3' => true,
+		'0.7.2', '0.7.3', '0.7.4' => true,
 		default => throw new RuntimeException( 'Unassessed Adapter version in schema proof.' ),
 	};
 }
