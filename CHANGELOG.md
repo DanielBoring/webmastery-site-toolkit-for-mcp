@@ -6,6 +6,8 @@ Repository, CI, contributor, and GitHub platform changes are tracked separately 
 
 ## Unreleased
 
+## 3.2.2
+
 ### Changed
 
 - Count internal and external links in one pass during SEO analysis. Plugin
