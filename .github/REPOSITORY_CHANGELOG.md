@@ -6,6 +6,9 @@ Plugin-facing release notes belong in `CHANGELOG.md`.
 
 ## Unreleased
 
+- Update setup-php to 2.41.0, PHPStan to 2.4.1 and WordPress stubs to 7.2.0.
+  Remove the media sideload baseline entry while keeping level 6 and the PHP 8.0 target.
+
 - Update QA to WordPress 7.2, MCP Adapter 0.7.4, WP-CLI 3.0.1, Yoast 29.1
   and SEOPress 10.5.2. Keep the WordPress 6.9 provider pins unchanged.
 

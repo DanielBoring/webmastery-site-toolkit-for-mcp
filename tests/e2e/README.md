@@ -1403,6 +1403,13 @@ Then update the case count in `tests/e2e/product-evidence-verifier.php` (`mainta
 
 ### Bounded image-download evidence
 
+Run `bash scripts/qa-run.sh contract` and check the successful exact-limit
+image cases in `media-download-fixed.json`. The attachment must retain the
+fixture title, caption, alt text and featured-image association. For a manual
+check, inspect `wp_handle_sideload_prefilter` on a disposable site during
+`upload-image`. Verify that the file fields contain the name, temporary path
+and MIME type, with no nested attachment metadata.
+
 The contract phase also runs `media-download-runner.php` directly with PHP (not `wp eval-file`). Both this runner and `media-http-server.php` reject non-CLI access before arguments or WordPress bootstrap. They start an owned ephemeral loopback HTTP fixture and produce `media-download-fixed.json` and `media-server-fixed.jsonl`; contract CI retains these alongside its summary for seven days. Required evidence-write failures fail the runner.
 
 The runner routes a syntactically public IPv4 URL to its own local fixture **only in test hooks**, preserving production safe URL checks, redirects, core write callbacks, and actual cURL/Fsockopen transports. This proves bounded storage and early cancellation, not public DNS/network isolation. The manifest's `pre_http_request` mocks instead prove permission/metadata/error contracts and bypass core network validation; its media URLs use a mocked public literal so an unresolvable test hostname is not silently accepted. Resolver unit tests use subclass-only seams, never remotely controllable filters.

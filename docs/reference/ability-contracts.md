@@ -425,9 +425,12 @@ Clients needing the post after a compact write can call `get-post` or `get-page`
 
 `webmastery-site-toolkit-for-mcp/upload-image` requires `upload_files` (normally Author or above), plus `edit_post` for an optional target post or page. The download is capped at the
 site's `wp_max_upload_size()` limit, and the actual file size and allowed image
-MIME are checked before sideloading. Empty files, incomplete PNG/JPEG/GIF
-headers, HTTP length mismatches, and failed integrity checks are rejected;
-generic or incorrect HTTP Content-Type alone does not reject valid image bytes.
+MIME are checked before sideloading. Sideload filters receive the file name,
+temporary path and MIME type. WordPress measures the temporary file. The
+plugin applies the requested title, caption and alt text after insertion.
+The plugin rejects empty files, incomplete PNG/JPEG/GIF headers, HTTP length
+mismatches and failed integrity checks. A generic or incorrect HTTP
+Content-Type alone does not invalidate image bytes.
 Zero, invalid, or overflowing upload limits return `invalid_upload_limit`
 rather than disabling the bound.
 

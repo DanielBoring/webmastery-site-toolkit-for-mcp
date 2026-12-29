@@ -13,7 +13,8 @@ final class Webmastery_MCP_Adapter_Ability extends Webmastery_MCP_Ability {
 	 * @return mixed Prepared input or the rejection for this caller.
 	 */
 	public function prepare_input( $input = null ) {
-		if ( method_exists( parent::class, 'prepare_input' ) ) {
+		// Check the installed parent at runtime. WordPress before 7.2 lacks prepare_input().
+		if ( method_exists( get_parent_class( $this ), 'prepare_input' ) ) {
 			// WordPress 7.2 also sanitizes and revalidates changed input.
 			$prepared = parent::prepare_input( $input );
 			if ( ! is_wp_error( $prepared ) ) {

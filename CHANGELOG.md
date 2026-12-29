@@ -6,6 +6,12 @@ Repository, CI, contributor, and GitHub platform changes are tracked separately 
 
 ## Unreleased
 
+### Fixed
+
+- Image uploads now keep attachment metadata separate from the file fields
+  sent to WordPress sideload filters. The existing size checks and the
+  title, caption and alt text update still apply.
+
 ## 3.2.2
 
 ### Changed
