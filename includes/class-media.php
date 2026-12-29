@@ -549,8 +549,8 @@ class Webmastery_MCP_Media {
 			$filename = sanitize_file_name( $filetype['proper_filename'] );
 		}
 
-		$file_array    = [ 'name' => $filename, 'tmp_name' => $tmp, 'type' => $mime, 'size' => $file_size ]
-			+ ( isset( $input['title'] ) ? [ 'post_data' => [ 'post_title' => sanitize_text_field( $input['title'] ) ] ] : [] );
+		// Core measures the temporary file for sideloads. Apply attachment metadata once after insertion.
+		$file_array    = [ 'name' => $filename, 'tmp_name' => $tmp, 'type' => $mime ];
 		$attachment_id = media_handle_sideload( $file_array, $post_id );
 		if ( is_wp_error( $attachment_id ) ) {
 			return $fail( 'upload_failed', 'Failed to create image attachment.' );

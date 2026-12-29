@@ -7,12 +7,6 @@ parameters:
 			path: includes/class-content-hygiene.php
 
 		-
-			message: '#^Parameter \#1 \$file_array of function media_handle_sideload expects array\<string\>, array\<string, array\<string, string\>\|int\<1, max\>\|string\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: includes/class-media.php
-
-		-
 			message: '#^Unable to resolve the template type T in call to function rest_sanitize_boolean$#'
 			identifier: argument.templateType
 			count: 1
